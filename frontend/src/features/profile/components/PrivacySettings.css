@@ -20,6 +20,7 @@
 .privacy-icon-row, .privacy-actions, .privacy-flow-actions { display: flex; align-items: center; gap: 12px; }
 .privacy-actions, .privacy-flow-actions { flex-wrap: wrap; }
 .privacy-row-icon { flex: 0 0 38px; block-size: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--paper); color: var(--muted); }
+.privacy-row-icon.privacy-badge-icon { background: color-mix(in srgb, #2469dd 13%, var(--settings-control)); }
 .privacy-row-icon.is-positive { background: var(--settings-positive-soft); color: var(--settings-positive); }
 .privacy-row-icon.is-warning { color: var(--settings-warning); background: color-mix(in srgb, var(--settings-warning) 12%, transparent); }
 .privacy-note { display: flex; align-items: flex-start; gap: 8px; border-block-start: 1px solid var(--line); padding-block-start: 13px; }

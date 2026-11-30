@@ -5,6 +5,7 @@ import { api, explain } from '../../../shared/services/api';
 import type { User } from '../../../shared/types/api';
 import { profileLinkHref, profileSocialPlatforms, type SocialPlatform } from '../data/socialLinks';
 import './ProfileAvatarEditor.css';
+import { ProfileSocialIcon } from './ProfileSocialIcon';
 import './SocialLinksSettings.css';
 
 export function SocialLinksSettings({ user, token, onUserChange, disabled }: {
@@ -64,12 +65,11 @@ export function SocialLinksSettings({ user, token, onUserChange, disabled }: {
     <div className="settings-field-control">
       <div className="settings-social-icons" role="group" aria-labelledby={id + '-title'} aria-describedby={id + '-hint'}>
         {profileSocialPlatforms.map((item) => {
-          const Icon = item.icon;
           const linked = Boolean(profileLinkHref(user.socialLinks?.[item.key], item));
           const label = item.label + (linked ? ' · Havolani tahrirlash' : ' · Havola qo‘shish');
           return <button key={item.key} type="button" className="settings-social-icon" title={label} aria-label={label}
             aria-haspopup="dialog" data-linked={linked} disabled={disabled} onClick={() => open(item)}>
-            <Icon size={21} aria-hidden="true" />
+            <ProfileSocialIcon platform={item.key} />
             {linked && <span className="settings-social-check"><Check size={10} aria-hidden="true" /></span>}
           </button>;
         })}
@@ -84,7 +84,7 @@ export function SocialLinksSettings({ user, token, onUserChange, disabled }: {
         <header className="app-dialog-heading">
           <div>
             <h2 id={id + '-dialog-title'}>{platform.label}</h2>
-            <p id={id + '-dialog-note'}>Havola gorizontal profil bannerida ko‘rinadi.</p>
+            <p id={id + '-dialog-note'}>Havola profil bannerida ko‘rinadi.</p>
           </div>
           <button type="button" className="app-dialog-close" aria-label="Yopish" disabled={saving}
             onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true" /></button>

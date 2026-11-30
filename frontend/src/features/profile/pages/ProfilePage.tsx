@@ -24,9 +24,10 @@ type ProfileProps = {
   appearance: ProfileAppearanceState;
   onUserChange: (user: User) => void;
   preferences: PreferenceSave;
+  preview?: boolean;
 };
 
-export function ProfilePage({ user, profile, statistics, streak, gamesPlayed, token, appearance, onUserChange, preferences }: ProfileProps) {
+export function ProfilePage({ user, profile, statistics, streak, gamesPlayed, token, appearance, onUserChange, preferences, preview = false }: ProfileProps) {
   const [draft, setDraft] = useState<ProfileIdentityDraft>({});
   const isNarrow = useSyncExternalStore(subscribeToNarrowProfile, () => narrowProfile.matches);
   const layout = isNarrow ? 'vertical' : appearance.saved.layout;
@@ -38,8 +39,8 @@ export function ProfilePage({ user, profile, statistics, streak, gamesPlayed, to
   const summary = <ProfileActivitySummary token={token} statistics={statistics} streak={streak} gamesPlayed={gamesPlayed}
     showStatistics={!vertical || !!appearance.saved.content.verticalStatistics}
     showActivity={!vertical || !!appearance.saved.content.verticalActivity} />;
-  return <div className="container screen inner-screen profile-page">
-    <div className="customized-profile-layout" data-layout={layout}>
+  return <div className={preview ? "profile-page profile-page-preview" : "container screen inner-screen profile-page"}>
+    <div className="customized-profile-layout" data-layout={layout} inert={preview || undefined}>
       <ProfileHero key={user.id} user={user} identity={identity} profile={profile} token={token}
         appearance={appearance} layout={layout} onUserChange={onUserChange} />
       <div className="customized-profile-main profile-details">

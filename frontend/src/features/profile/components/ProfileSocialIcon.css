@@ -1,0 +1,11 @@
+.profile-social-logo {
+  inline-size: 16px;
+  block-size: 16px;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+@media (forced-colors: active) {
+  .profile-social-logo { forced-color-adjust: none; background: ButtonText; }
+}

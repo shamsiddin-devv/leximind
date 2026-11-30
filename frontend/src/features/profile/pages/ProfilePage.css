@@ -1,3 +1,21 @@
+.profile-page:has(> [data-layout='vertical']) { display: grid; }
+
+@media (width > 720px) {
+  .app-workspace > main:has(> .profile-page > [data-layout='vertical']) { display: flex; }
+  .app-workspace > main > .profile-page:has(> [data-layout='vertical']) { flex: 1; }
+  .profile-page > [data-layout='vertical'] > .customized-profile-hero {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .profile-page > [data-layout='vertical'] .customized-profile-cover {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .profile-page > [data-layout='vertical'] .profile-overview-content { flex: 1; }
+}
+
 .profile-page .profile-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

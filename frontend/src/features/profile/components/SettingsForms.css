@@ -34,7 +34,7 @@
   --preference-tile: color-mix(in srgb, var(--ink) 7%, var(--preference-raised));
 }
 
-.settings-sheet h1 { font-size: clamp(1.8rem, 3vw, 2.25rem); font-weight: 795; letter-spacing: -.052em; line-height: 1.15; }
+.settings-sheet h1:not(.profile-page *) { font-size: clamp(1.8rem, 3vw, 2.25rem); font-weight: 795; letter-spacing: -.052em; line-height: 1.15; }
 .settings-form-section { display: grid; min-inline-size: 0; }
 .settings-form-section h2 { font-size: 1.03rem; letter-spacing: -.022em; font-weight: 780; }
 .settings-form-section > h2, .settings-section-heading { margin-block-end: 12px; }
@@ -59,7 +59,7 @@
 .settings-field-control { display: grid; gap: 6px; min-inline-size: 0; max-inline-size: 540px; }
 .settings-field-control small { color: var(--muted); font-size: .79rem; line-height: 1.45; }
 .settings-character-count { justify-self: end; }
-.settings-sheet :is(input, select, textarea) {
+.settings-sheet :is(input, select, textarea):not(.profile-page *) {
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: 42px;
@@ -71,9 +71,9 @@
   font: inherit;
   font-size: .9rem;
 }
-.settings-sheet textarea { min-block-size: 94px; resize: vertical; }
+.settings-sheet textarea:not(.profile-page *) { min-block-size: 94px; resize: vertical; }
 .settings-sheet :focus-visible { outline-color: var(--settings-focus); outline-offset: 2px; }
-.settings-sheet .button { min-block-size: 38px; border-radius: 8px; padding: 7px 12px; font-size: .83rem; }
+.settings-sheet .button:not(.profile-page *) { min-block-size: 38px; border-radius: 8px; padding: 7px 12px; font-size: .83rem; }
 .settings-sheet .button.primary { background: var(--settings-accent); border-color: var(--settings-accent); box-shadow: none; color: #fff; }
 .settings-sheet .button.primary:hover:not(:disabled) { filter: brightness(1.12); }
 .settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-block-start: 12px; }

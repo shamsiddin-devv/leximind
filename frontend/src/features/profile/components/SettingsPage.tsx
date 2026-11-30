@@ -1,7 +1,7 @@
 import type { NavigationItem } from '../../../app/navigation';
 import { routes } from '../../../app/router';
 import { Notice } from '../../../shared/components/UI';
-import type { Plan, Profile, Statistics, User } from '../../../shared/types/api';
+import type { Profile, Statistics, User } from '../../../shared/types/api';
 import type { NotificationPreferences, ProfileAppearanceState } from '../hooks/useAccountUiPreferences';
 import type { PreferenceSave } from '../hooks/usePreferenceSave';
 import { LearningPreferencesForm } from './LearningPreferencesForm';
@@ -15,13 +15,12 @@ import { NotificationSettings } from './NotificationSettings';
 import { UICustomization } from './UICustomization';
 import './SettingsForms.css';
 
-export function SettingsPage({ path, section, user, profile, statistics, forecast, streak, gamesPlayed, appearance, token, preferences, notifications, onUserChange, onPasswordChanged, onDeleted }: {
+export function SettingsPage({ path, section, user, profile, statistics, streak, gamesPlayed, appearance, token, preferences, notifications, onUserChange, onPasswordChanged, onDeleted }: {
   path: string;
   section: NavigationItem;
   user: User;
   profile?: Profile;
   statistics?: Statistics;
-  forecast?: Plan['forecast'];
   streak?: number;
   gamesPlayed?: number;
   appearance: ProfileAppearanceState;
@@ -56,8 +55,8 @@ export function SettingsPage({ path, section, user, profile, statistics, forecas
       panel = <AppearanceSettings />;
       break;
     case routes.settingsCustomization:
-      panel = <UICustomization appearance={appearance} user={user} profile={profile} statistics={statistics} forecast={forecast}
-        token={token} streak={streak} gamesPlayed={gamesPlayed} />;
+      panel = <UICustomization appearance={appearance} user={user} profile={profile} statistics={statistics}
+        token={token} streak={streak} gamesPlayed={gamesPlayed} preferences={preferences} onUserChange={onUserChange} />;
       break;
     case routes.settingsPrivacy:
       panel = <PrivacySettings user={user} token={token} onUserChange={onUserChange} onDeleted={onDeleted} />;
