@@ -82,12 +82,12 @@ export const users = pgTable('users', {
   gender: varchar({ length: 20 }).$type<Gender>(),
   phoneNumber: varchar('phone_number', { length: 16 }),
   socialLinks: jsonb('social_links').$type<SocialLinks>().notNull().default({}),
-  profilePublic: boolean('profile_public').notNull().default(false),
-  profileSharing: boolean('profile_sharing').notNull().default(false),
-  publicStatistics: boolean('public_statistics').notNull().default(false),
-  publicCefr: boolean('public_cefr').notNull().default(false),
-  publicBio: boolean('public_bio').notNull().default(false),
-  publicSocialLinks: boolean('public_social_links').notNull().default(false),
+  profilePublic: boolean('profile_public').notNull().default(true),
+  profileSharing: boolean('profile_sharing').notNull().default(true),
+  publicStatistics: boolean('public_statistics').notNull().default(true),
+  publicCefr: boolean('public_cefr').notNull().default(true),
+  publicBio: boolean('public_bio').notNull().default(true),
+  publicSocialLinks: boolean('public_social_links').notNull().default(true),
   role: text('role').$type<'user' | 'admin'>().notNull().default('user'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').$onUpdate(() => new Date()),
@@ -158,7 +158,7 @@ export const learnerProfiles = pgTable('learner_profiles', {
     .default('spaced'),
   studyReminderEnabled: boolean('study_reminder_enabled')
     .notNull()
-    .default(false),
+    .default(true),
   studyReminderTime: varchar('study_reminder_time', { length: 5 })
     .notNull()
     .default('19:00'),

@@ -29,14 +29,21 @@
 .profile-cover-socials {
   display: flex;
   flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   align-self: flex-end;
   justify-content: flex-end;
-  flex: none;
-  gap: 6px;
-  margin-inline-start: auto;
+  max-inline-size: 100%;
+  margin: 0 0 0 auto;
+  padding: 3px;
+  list-style: none;
+  gap: 2px;
+  border-radius: 10px;
+  background: rgb(16 18 26 / .77);
+  box-shadow: inset 0 1px 0 #ffffff16, 0 4px 12px #08091526;
+}
+.customized-profile-layout[data-layout='vertical'] .profile-cover-socials {
+  align-self: center;
+  justify-content: center;
+  margin: 0;
 }
 .profile-page .profile-identity .profile-cover-location { margin-block-start: 8px; font-size: .78rem; }
 :is(.profile-page, .shared-profile-hero) .profile-identity .customized-profile-bio {
@@ -50,16 +57,25 @@
 .profile-cover-socials a {
   display: grid;
   place-items: center;
-  inline-size: 34px;
-  block-size: 34px;
-  border: 1px solid #ffffff4d;
-  border-radius: 9px;
-  background: #111225a8;
-  color: #fff;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 7px;
+  color: #d1cfdb;
+  transition: background-color 150ms ease, color 150ms ease;
 }
-.profile-cover-socials a:hover { background: #282342; border-color: #ffffffb3; }
-.profile-cover-socials a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.profile-social-logo {
+  inline-size: 16px;
+  block-size: 16px;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.profile-cover-socials a:hover { background: #ffffff16; color: #fff; }
+.profile-cover-socials a:focus-visible { outline: 2px solid #f1ecff; outline-offset: -2px; }
+@media (forced-colors: active) {
+  .profile-social-logo { forced-color-adjust: none; background: LinkText; }
+}
 @media (pointer: coarse) {
   .profile-cover-socials a { inline-size: 44px; block-size: 44px; }
 }
@@ -112,14 +128,14 @@
 
 .customized-profile-layout[data-layout='vertical'] .customized-profile-cover {
   --profile-avatar-size: clamp(106px, 14cqi, 140px);
-  min-block-size: var(--portrait-height, clamp(565px, 75cqi, 790px));
+  --cover-height: clamp(405px, 52svh, 485px);
   border-radius: 22px;
 }
 .customized-profile-layout[data-layout='vertical'] .customized-profile-cover[data-height='low'] {
-  --portrait-height: clamp(525px, 66cqi, 690px);
+  --cover-height: clamp(360px, 45svh, 430px);
 }
 .customized-profile-layout[data-layout='vertical'] .customized-profile-cover[data-height='high'] {
-  --portrait-height: clamp(645px, 84cqi, 880px);
+  --cover-height: clamp(460px, 62svh, 565px);
 }
 .customized-profile-layout[data-layout='vertical'] .customized-profile-cover::after {
   background: linear-gradient(180deg, #10102242, #10102265 24%, #101022a8 43% 61%, #1010222b 83%, #10102212),
@@ -127,7 +143,7 @@
 }
 .customized-profile-layout[data-layout='vertical'] .profile-overview-content {
   align-items: center;
-  gap: clamp(16px, 3cqi, 32px);
+  gap: clamp(12px, 1.8cqi, 20px);
   padding: clamp(12px, 2cqi, 20px);
 }
 .customized-profile-layout[data-layout='vertical'] .profile-cover-toolbar > button,
@@ -146,7 +162,7 @@
 }
 .customized-profile-layout[data-layout='vertical'] .profile-hero-identity {
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   inline-size: 100%;
   margin-block-start: 0;
   text-align: center;
@@ -211,18 +227,4 @@ button.profile-vertical-photo:hover { border-color: var(--shell-accent-ink); col
   .profile-page:has(> [data-layout='vertical']) { padding-block: 14px; }
 }
 
-@media (min-width: 721px) {
-  .app-workspace > main:has(> .profile-page > [data-layout='vertical']) { display: grid; }
-  .profile-page:has(> [data-layout='vertical']) { display: grid; padding-block: 22px; }
-  .profile-page > [data-layout='vertical'] > .customized-profile-hero {
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-  }
-  .profile-page > [data-layout='vertical'] .customized-profile-cover {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-  }
-  .profile-page > [data-layout='vertical'] .profile-overview-content { flex: 1; min-block-size: 0; }
-}
+.profile-page:has(> [data-layout='vertical']) { padding-block: clamp(14px, 2vw, 22px); }

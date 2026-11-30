@@ -126,9 +126,15 @@ function assemble(dir, uzFile, ...levelFiles) {
     dictionary.push({ headword, senses });
     const usable = senses.flatMap((sense) => {
       const level = levelByWord.get(itemKey(headword, sense.part));
-      const translation = sense.translationUz.find(
+      const sourceTranslation = sense.translationUz.find(
         (text) => text.length <= 255,
       );
+      const translation =
+        headword === 'ability' &&
+        sourceTranslation?.toLowerCase() === 'hokimiyat' &&
+        sense.definition.startsWith('possession of the qualities')
+          ? 'qobiliyat'
+          : sourceTranslation;
       if (
         level === undefined ||
         !translation ||

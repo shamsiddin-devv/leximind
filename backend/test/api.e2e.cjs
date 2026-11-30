@@ -276,6 +276,13 @@ test('complete API and database lifecycle', async (t) => {
       assert.equal(r.body.email, 'first@example.com');
       assert.equal(r.body.fullName, 'First Learner');
       assert.ok(!JSON.stringify(r.body).includes('password'));
+      const { body: shared } = await api.get('/api/users/shared/' + userId)
+        .expect('Cache-Control', 'no-store').expect(200);
+      assert.equal(shared.fullName, r.body.fullName);
+      assert.equal(shared.level, 'A1');
+      assert.deepEqual(Object.keys(shared).sort(), [
+        'avatarUrl', 'fullName', 'hasProfileBadge', 'level', 'socialLinks', 'statistics',
+      ]);
       const db = await pool.query(
         'SELECT password_hash FROM users WHERE id=$1',
         [userId],
@@ -300,6 +307,11 @@ test('complete API and database lifecycle', async (t) => {
       .expect(200);
     token = r.body.accessToken;
     assert.equal(token.length, 43);
+    const { body: account } = await api.get('/api/users/me').set(auth()).expect(200);
+    assert.deepEqual(account.privacy, {
+      profilePublic: true, profileSharing: true, publicStatistics: true,
+      publicCefr: true, publicBio: true, publicSocialLinks: true,
+    });
     const saved = await pool.query(
       'SELECT token_hash FROM auth_sessions WHERE user_id=$1',
       [userId],
@@ -459,7 +471,7 @@ test('complete API and database lifecycle', async (t) => {
     assert.equal(defaults.dailyStudyMinutes, 15);
     assert.equal(defaults.studyLevel, null);
     assert.equal(defaults.reviewMode, 'spaced');
-    assert.equal(defaults.studyReminderEnabled, false);
+    assert.equal(defaults.studyReminderEnabled, true);
     assert.equal(defaults.autoplayPronunciation, false);
     for (const invalid of [
       { dailyStudyMinutes: 4 }, { dailyStudyMinutes: 181 }, { reviewMode: 'ordered' },
@@ -1990,12 +2002,15 @@ test('complete API and database lifecycle', async (t) => {
     const shared = '/api/users/shared/' + owner.id;
     await api.get(endpoint).expect(401);
     await api.patch(endpoint).send({ notifications: { review: false } }).expect(401);
-    assert.deepEqual((await api.get(endpoint).set(first).expect(200)).body, {
-      appearance: null, notifications: null, interfaceSettings: null,
-    });
-    assert.deepEqual((await api.get(endpoint).set(other()).expect(200)).body, {
-      appearance: null, notifications: null, interfaceSettings: null,
-    });
+    const newAccountPreferences = {
+      appearance: null, interfaceSettings: null,
+      notifications: {
+        review: true, streak: true, achievements: true, progress: true,
+        weekly: true, push: false, email: false, news: true,
+      },
+    };
+    assert.deepEqual((await api.get(endpoint).set(first).expect(200)).body, newAccountPreferences);
+    assert.deepEqual((await api.get(endpoint).set(other()).expect(200)).body, newAccountPreferences);
     await api.patch(endpoint).set(first).send({ appearance: { banner: 'https://example.com/a.jpg' } }).expect(400);
     await api.patch(endpoint).set(first).send({ appearance: { image: 'data:image/jpeg;base64,abcd' } }).expect(400);
     await api.patch(endpoint).set(first).send({ appearance: { metrics: [null, null, null, null, null, null] } }).expect(400);
@@ -2015,9 +2030,10 @@ test('complete API and database lifecycle', async (t) => {
     }).expect(200);
     assert.equal(initial.appearance.layout, 'vertical');
     assert.equal(initial.appearance.statsStyle, 'grid');
+    assert.equal(initial.notifications.review, true);
     const { body: updated } = await api.patch(endpoint).set(second).send({
       appearance: { position: 'right', overlay: 42, content: { bio: false } },
-      notifications: { streak: true },
+      notifications: { review: false, streak: true },
       interfaceSettings: { appearance: { textSize: 'large', animations: false, reducedMotion: true } },
     }).expect(200);
     assert.deepEqual(updated.interfaceSettings, {
@@ -2034,8 +2050,9 @@ test('complete API and database lifecycle', async (t) => {
     assert.deepEqual(afterOldImport, updated);
     assert.deepEqual((await api.get(endpoint).set(second).expect(200)).body, updated);
 
+    await api.patch('/api/users/me').set(first).send({ profilePublic: false }).expect(200);
     await api.get(shared).expect(404);
-    await api.patch('/api/users/me').set(first).send({ profilePublic: true, profileSharing: true }).expect(200);
+    await api.patch('/api/users/me').set(first).send({ profilePublic: true }).expect(200);
     const { body: stockProfile } = await api.get(shared).expect(200);
     assert.deepEqual(stockProfile.appearance, {
       banner: '/profile-banners/dunes.jpg', position: 'right', height: 'medium', overlay: 42,
@@ -2044,6 +2061,7 @@ test('complete API and database lifecycle', async (t) => {
     assert.equal('interfaceSettings' in stockProfile, false);
     const { previewNews, publishNews } = require('../scripts/publish-news.cjs');
     const announcement = { slug: 'new-exercises-test', title: 'Yangi mashqlar', body: 'Yangi tinglash mashqlari qo‘shildi.' };
+    await pool.query("UPDATE user_ui_preferences SET notifications=jsonb_set(notifications, '{news}', 'false') WHERE notifications IS NOT NULL");
     assert.equal((await previewNews(pool, announcement)).recipients, 0);
     assert.equal((await publishNews(pool, announcement)).published, 0);
     await api.patch(endpoint).set(first).send({ notifications: { news: true } }).expect(200);
@@ -2089,6 +2107,9 @@ test('complete API and database lifecycle', async (t) => {
   await t.test('honors sharing and field-level privacy in public profiles', async () => {
     const endpoint = '/api/users/shared/' + userId;
     const leaderboard = '/api/leaderboard';
+    await api.patch('/api/users/me').set(auth()).send({
+      profilePublic: false, profileSharing: false, publicBio: false, publicSocialLinks: false,
+    }).expect(200);
     await api.get(endpoint).expect(404);
     await api.get(leaderboard).expect(401);
     await api.get(leaderboard + '?period=unsupported').set(auth()).expect(400);
@@ -2287,15 +2308,10 @@ test('complete API and database lifecycle', async (t) => {
     )).rows[0].name;
     await pool.query(
       `UPDATE learner_profiles SET timezone=$2, streak_day=1,
-        study_reminder_enabled=true, study_reminder_time='18:00',
+        study_reminder_time='18:00',
         last_session_at=(((now() AT TIME ZONE $2)::date-1)::timestamp+interval '12 hours')
           AT TIME ZONE $2 AT TIME ZONE 'UTC' WHERE user_id=$1`,
       [learner.id, zone],
-    );
-    await pool.query(
-      `INSERT INTO user_ui_preferences (user_id, notifications)
-       VALUES ($1,'{"review":true,"streak":true,"achievements":true,"progress":true,"weekly":true}')`,
-      [learner.id],
     );
     const { rows: [card] } = await pool.query(
       `INSERT INTO cards(user_id,word_id,stability,difficulty,due,reps,state,lapses)

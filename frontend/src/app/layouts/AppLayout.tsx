@@ -119,7 +119,8 @@ function SidebarNavigation({ group, activePath, onSelect, id }: {
   }, [activePath, language]);
 
   function renderLink({ href, label, icon: Icon }: NavigationItem) {
-    const learning = href === routes.vocabulary ? 'vocabulary' : href === routes.games ? 'games' : undefined;
+    const learning = href === routes.learningPath ? 'learning-path'
+      : href === routes.vocabulary ? 'vocabulary' : href === routes.games ? 'games' : undefined;
     return <Link key={href} href={href} lang={language === 'ru' ? 'ru' : 'en'} className="app-nav-link"
       data-tour-anchor={learning}
       aria-current={activePath === href ? 'page' : undefined} onClick={(event) => onSelect(event, href)}>

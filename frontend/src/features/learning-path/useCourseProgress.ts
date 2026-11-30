@@ -12,6 +12,8 @@ export type CourseProgress = {
   completed: string[];
 };
 
+export type CourseCompletion = { progress: CourseProgress } | { error: string };
+
 const path = '/learning-path';
 
 function syncLegacy(token: string, userId: string, progress: CourseProgress, signal: AbortSignal) {
@@ -62,17 +64,15 @@ export function useCourseProgress(token: string, userId: string, level: Level | 
     return () => controller.abort();
   }, [enabled, token, userId, level, version, onChange]);
 
-  async function complete(id: string) {
-    setError('');
+  async function complete(id: string): Promise<CourseCompletion> {
     try {
       const result = await api<CourseProgress>(path + '/complete', { token, method: 'POST', body: { lessonIds: [id] } });
       setProgress(result);
       clearMigrated(userId, result);
       onChange();
-      return true;
+      return { progress: result };
     } catch (failure) {
-      setError(explain(failure, { 409: 'Davom etishdan oldin navbatdagi darsni yakunlang.' }));
-      return false;
+      return { error: explain(failure, { 409: 'Davom etishdan oldin navbatdagi darsni yakunlang.' }) };
     }
   }
 

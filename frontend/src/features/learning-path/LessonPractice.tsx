@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Headphones, ListOrdered, RotateCcw, SpellCheck } from 'lucide-react';
-import { Speak } from '../../shared/components/UI';
+import { Link } from '../../app/router';
+import { Notice, Speak } from '../../shared/components/UI';
 import type { CourseLesson } from './course';
 
 const steps = ['To‘g‘ri shaklni tanlang', 'Gap tuzing', 'Tinglab tarjimasini toping'] as const;
@@ -16,7 +17,7 @@ function shuffleIndices(length: number) {
   return indices;
 }
 
-export function LessonPractice({ lesson, onBack, onComplete, saving }: { lesson: CourseLesson; onBack: () => void; onComplete: () => void; saving: boolean }) {
+export function LessonPractice({ lesson, backHref, onComplete, saving, error }: { lesson: CourseLesson; backHref: string; onComplete: () => void; saving: boolean; error?: string }) {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<number>();
   const [feedback, setFeedback] = useState<'correct' | 'retry'>();
@@ -46,7 +47,7 @@ export function LessonPractice({ lesson, onBack, onComplete, saving }: { lesson:
     setStep(step + 1);
     setChoice(undefined);
     setFeedback(undefined);
-    heading.current?.focus();
+    requestAnimationFrame(() => heading.current?.focus());
   }
 
   function chooseTile(index: number, spent: boolean) {
@@ -86,10 +87,11 @@ export function LessonPractice({ lesson, onBack, onComplete, saving }: { lesson:
       {feedback === 'retry' && <span>{step === 0 ? lesson.question.explanation : step === 1
         ? 'So‘z tartibini tekshirib, qayta urinib ko‘ring.' : 'Gapni yana tinglab, boshqa tarjimani sinab ko‘ring.'}</span>}
     </div>
+    {error && <Notice error>{error}</Notice>}
     <div className="path-actions">
-      <button type="button" className="course-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Darsga qaytish</button>
+      <Link className="course-button" href={backHref}><ArrowLeft size={16} aria-hidden="true" /> So‘z tahlili</Link>
       {feedback === 'correct' ? <button type="button" className="course-button filled" onClick={advance} disabled={saving}>
-        {saving ? 'Saqlanmoqda…' : step === steps.length - 1 ? 'Darsni yakunlash' : 'Keyingi mashq'} <ArrowRight size={16} aria-hidden="true" />
+        {saving ? 'Saqlanmoqda…' : step === steps.length - 1 ? (error ? 'Qayta saqlash' : 'Darsni yakunlash') : 'Keyingi mashq'} <ArrowRight size={16} aria-hidden="true" />
       </button> : <button type="button" className="course-button filled" disabled={!canCheck} onClick={check}>Javobni tekshirish</button>}
     </div>
   </section>;

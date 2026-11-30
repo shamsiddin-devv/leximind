@@ -114,7 +114,7 @@ export function Catalog({ token, progress, onChange }: { token: string; progress
             </div>
           </header>
           <div className="vocabulary-card-body">
-            <h3 lang="en">{word.text}</h3>
+            <h3 lang="en"><Link className="vocabulary-card-link" href={wordDetailHref(word.id, catalogHref(filter))}>{word.text}</Link></h3>
             <p>{word.sense[0]?.translationUz}</p>
             <p className="vocabulary-card-example" lang="en">{word.sense[0]?.exampleSentence || word.sense[0]?.definition}</p>
             {word.fromLesson && <small className="vocabulary-card-origin"><Sparkles size={13} aria-hidden="true" /> O‘tilgan darsdan</small>}
@@ -125,9 +125,9 @@ export function Catalog({ token, progress, onChange }: { token: string; progress
               {word.cardId ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
               {word.cardId ? 'Kartada' : saving.includes(word.id) ? 'Saqlanmoqda…' : 'Karta qo‘shish'}
             </button>
-            <Link className="vocabulary-word-link" href={wordDetailHref(word.id, catalogHref(filter))} aria-label={'So‘z tahlili · ' + word.text}>
+            <span className="vocabulary-word-link" aria-hidden="true">
               So‘z tahlili <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+            </span>
           </footer>
         </article>)}
       </div>

@@ -4,6 +4,11 @@ import { VerifiedBadge } from '../../../shared/components/VerifiedBadge';
 import type { Plan, Profile, Statistics, User } from '../../../shared/types/api';
 import { profileBannerSource, profileMetrics, type ProfileAppearance, type ProfileMetric } from '../data/profileAppearance';
 import { profileLinkHref, profileSocialPlatforms } from '../data/socialLinks';
+import githubLogo from '../assets/bootstrap-icons/github.svg';
+import instagramLogo from '../assets/bootstrap-icons/instagram.svg';
+import linkedinLogo from '../assets/bootstrap-icons/linkedin.svg';
+import telegramLogo from '../assets/bootstrap-icons/telegram.svg';
+import xLogo from '../assets/bootstrap-icons/twitter-x.svg';
 import './ProfilePresentation.css';
 
 type ProfileData = { user: User; profile?: Profile; statistics?: Statistics; forecast?: Plan['forecast'] };
@@ -11,6 +16,9 @@ type ProfileCoverUser = Pick<User, 'fullName' | 'bio' | 'hasProfileBadge' | 'loc
 const metricIcons = { xp: Zap, words: BookOpen, streak: Flame, sessions: CircleCheck, accuracy: Target, studyTime: Clock3 };
 const metricLabels = Object.fromEntries(profileMetrics.map(({ id, label }) => [id, label]));
 const number = new Intl.NumberFormat('uz-UZ');
+const socialLogos: Partial<Record<keyof NonNullable<User['socialLinks']>, string>> = {
+  github: githubLogo, instagram: instagramLogo, linkedin: linkedinLogo, telegram: telegramLogo, x: xLogo,
+};
 
 function profileMetricValue(id: ProfileMetric, statistics?: Statistics, profile?: Profile) {
   const values: Record<ProfileMetric, string | number | undefined> = {
@@ -35,21 +43,23 @@ function ProfileCoverSocialLinks({ links }: { links: NonNullable<User['socialLin
   return <ul className="profile-cover-socials" aria-label="Ijtimoiy havolalar">
     {available.map(({ key, label, icon: Icon, href }) => <li key={key}>
       <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
-        <Icon size={17} aria-hidden="true" />
+        {socialLogos[key]
+          ? <span className="profile-social-logo" style={{ maskImage: 'url("' + socialLogos[key] + '")' }} aria-hidden="true" />
+          : <Icon size={17} aria-hidden="true" />}
       </a>
     </li>)}
   </ul>;
 }
 
-export function ProfileCover({ appearance, user, identity = user, level, avatar, toolbar, bannerAction, preview }: {
+export function ProfileCover({ appearance, user, identity = user, level, avatar, toolbar, bannerAction, preview, owner }: {
   appearance: ProfileAppearance; user: ProfileCoverUser; level?: Profile['level']; avatar: ReactNode;
   identity?: Pick<User, 'fullName' | 'bio'>;
-  toolbar?: ReactNode; bannerAction?: ReactNode; preview?: boolean;
+  toolbar?: ReactNode; bannerAction?: ReactNode; preview?: boolean; owner?: boolean;
 }) {
   const id = useId();
   const Heading = preview ? 'h3' : 'h1';
   const vertical = appearance.layout === 'vertical';
-  const showCoverDetails = !vertical && !preview;
+  const showEmail = (owner || preview) && appearance.content.email && user.email;
   const style = { '--cover-position': appearance.position, '--cover-overlay': appearance.overlay / 100 } as CSSProperties;
   return <section className="panel profile-overview customized-profile-cover" data-height={appearance.height} style={style} aria-labelledby={id}>
     <img className="profile-cover" src={profileBannerSource(appearance.banner, appearance.layout)} alt="" />
@@ -61,16 +71,16 @@ export function ProfileCover({ appearance, user, identity = user, level, avatar,
           <Heading id={id}>{identity.fullName}
             {user.hasProfileBadge && <VerifiedBadge size={21} className="profile-verified-badge" />}
           </Heading>
-          {preview && appearance.content.email && user.email && <p className="profile-cover-email">
-            {!vertical && <Mail size={15} aria-hidden="true" />} {user.email}
+          {showEmail && <p className="profile-cover-email">
+            {!vertical && <Mail size={15} aria-hidden="true" />} <span>{user.email}</span>
           </p>}
-          {(!preview || appearance.content.bio) && identity.bio && <p className="customized-profile-bio">{identity.bio}</p>}
+          {(!preview || appearance.content.bio) && identity.bio?.trim() && <p className="customized-profile-bio">{identity.bio}</p>}
           {level && <p className="profile-cefr"><BookOpen size={14} aria-hidden="true" /> {level} CEFR</p>}
-          {showCoverDetails && user.location?.trim() && <p className="profile-cover-location">
+          {!vertical && !preview && user.location?.trim() && <p className="profile-cover-location">
             <MapPin size={15} aria-hidden="true" /> {user.location}
           </p>}
         </div>
-        {showCoverDetails && user.socialLinks && <ProfileCoverSocialLinks links={user.socialLinks} />}
+        {!preview && user.socialLinks && <ProfileCoverSocialLinks links={user.socialLinks} />}
       </div>
       {bannerAction}
     </div>

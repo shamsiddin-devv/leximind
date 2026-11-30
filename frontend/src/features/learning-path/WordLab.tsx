@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Search, Sparkles } from 'lucide-react';
-import { Link } from '../../app/router';
+import { Link, useRoute } from '../../app/router';
 import { levels, type Level } from '../../shared/types/api';
 import { CourseHeader, CourseNavigation } from './CourseOverview';
+import { lessons } from './course';
 import { introducedLevels } from './lessonVocabulary';
-import { pathLinks } from './pathLinks';
+import { pathLinks, readLessonStage } from './pathLinks';
 import { WordAnalysis } from './WordAnalysis';
 import { words, type Word } from './words';
 
@@ -19,10 +20,12 @@ export function WordLab({ entry, unlockedLevel }: { entry?: Word; unlockedLevel:
     && [word.original, word.translation, ...word.aliases ?? []].some((text) => text.toLowerCase().replaceAll('’', "'").includes(q)));
   const selected = entry && available.includes(entry) ? entry : undefined;
   const active = selected && matches.includes(selected) ? selected : matches.find((word) => word.id === 'work') ?? matches[0];
-  const returnId = new URLSearchParams(location.search).get('lesson');
+  const { searchParams } = useRoute();
+  const returnId = lessons.find((lesson) => lesson.id === searchParams.get('lesson'))?.id;
+  const returnStage = readLessonStage(searchParams.get('step'));
   return <>
     <CourseNavigation active="lab" />
-    {returnId && <Link className="course-button course-back" href={pathLinks.lesson(returnId)}>‹ Darsga qaytish</Link>}
+    {returnId && <Link className="course-button course-back" href={pathLinks.lesson(returnId, returnStage)}>‹ Darsga qaytish</Link>}
     <div className="course-lab-header"><span className="course-pill"><Sparkles size={14} aria-hidden="true" />{available.length} ta tahlil</span>
       <CourseHeader title="So‘z laboratoriyasi"><p>So‘zning o‘zagi, qo‘shimchalari va gapda qanday ishlatilishini o‘zbek tilida o‘rganing.</p></CourseHeader></div>
     <div className="course-section-top course-lab-tools">
@@ -36,7 +39,7 @@ export function WordLab({ entry, unlockedLevel }: { entry?: Word; unlockedLevel:
     <div className="course-lab-grid">
       <nav className="course-panel course-word-list" aria-label="So‘zlar">
         <header><strong>So‘zlar</strong><span role="status">{matches.length}</span></header>
-        {matches.map((word) => <Link key={word.id} href={pathLinks.word(word.id, returnId ?? undefined)}
+        {matches.map((word) => <Link key={word.id} href={pathLinks.word(word.id, returnId, returnStage)}
           aria-current={word.id === active?.id ? 'page' : undefined}>
           <span><strong lang={word.language ?? 'en'}>{word.original}</strong><small>{word.translation}</small></span>
           <small>{word.language ? 'RU' : 'EN'}</small>

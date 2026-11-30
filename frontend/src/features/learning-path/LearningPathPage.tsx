@@ -1,72 +1,66 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Layers3, Sparkles, Target } from 'lucide-react';
-import { Link, routes } from '../../app/router';
+import { Link, routes, useRoute } from '../../app/router';
 import { Notice, Speak } from '../../shared/components/UI';
 import { course, lessons, type Sentence, type CourseLesson } from './course';
 import { CourseNavigation, CourseOverview } from './CourseOverview';
 import { LessonPractice } from './LessonPractice';
 import { taughtWords, wordTokens } from './lessonVocabulary';
-import { pathLinks } from './pathLinks';
+import { lessonStages, pathLinks, readLessonStage, type LessonStage } from './pathLinks';
 import { courseState } from './progress';
-import { type CourseProgress, type useCourseProgress } from './useCourseProgress';
+import { type CourseCompletion, type CourseProgress, type useCourseProgress } from './useCourseProgress';
 import { WordLab } from './WordLab';
 import { findWord, wordsById } from './words';
 import './learning-path.css';
 
-const tabs = ['Kirish', 'Lug‘at', 'Grammatika', 'So‘z tahlili', 'Mashqlar'] as const;
 const descriptions = ['Talaffuz va ma’no', 'Qoidalar sodda tilda', 'O‘zak, qo‘shimcha va shakllar', '3 ta interaktiv mashq'] as const;
 
-function InteractiveSentence({ text, lessonId }: { text: string; lessonId: string }) {
+function InteractiveSentence({ text, lessonId, stage }: { text: string; lessonId: string; stage: LessonStage }) {
   return <span className="path-example-text" lang="en">{text.split(wordTokens).map((part, index) => {
     const entry = findWord(part);
-    return entry ? <Link key={index} href={pathLinks.word(entry.id, lessonId)} aria-label={part + ' so‘zining tahlili'}>{part}</Link> : part;
+    return entry ? <Link key={index} href={pathLinks.word(entry.id, lessonId, stage)} aria-label={part + ' so‘zining tahlili'}>{part}</Link> : part;
   })}</span>;
 }
 
-function Examples({ examples, lessonId }: { examples: readonly Sentence[]; lessonId: string }) {
+function Examples({ examples, lessonId, stage }: { examples: readonly Sentence[]; lessonId: string; stage: LessonStage }) {
   return <ul className="analysis-examples">{examples.map(([text, meaning]) => <li key={text}>
-    <div><strong><InteractiveSentence text={text} lessonId={lessonId} /></strong><p>{meaning}</p></div>
+    <div><strong><InteractiveSentence text={text} lessonId={lessonId} stage={stage} /></strong><p>{meaning}</p></div>
     <Speak text={text} label="Gap talaffuzini tinglash" />
   </li>)}</ul>;
 }
 
-function LessonView({ lesson, progress, replay, complete }: {
-  lesson: CourseLesson; progress: CourseProgress; replay: boolean; complete: (id: string) => Promise<boolean>;
+function LessonView({ lesson, progress, stage, complete }: {
+  lesson: CourseLesson; progress: CourseProgress; stage: LessonStage; complete: (id: string) => Promise<CourseCompletion>;
 }) {
   const id = useId();
-  const [tab, setTab] = useState(replay ? 4 : 0);
-  const [practiceVisited, setPracticeVisited] = useState(replay);
-  const [finished, setFinished] = useState(false);
+  const stageIndex = lessonStages.findIndex(({ id }) => id === stage);
+  const previous = lessonStages[stageIndex - 1];
+  const next = lessonStages[stageIndex + 1];
+  const previousStage = useRef(stage);
+  const activePanel = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<CourseCompletion>();
   const [saving, setSaving] = useState(false);
+  const finished = result && 'progress' in result ? result.progress : undefined;
   const unit = course.find((item) => item.level === lesson.level);
   const fresh = taughtWords.get(lesson.id) ?? [];
   const analyses = new Set([...fresh.map((word) => word.id), ...lesson.expressions ?? []]);
   const done = progress.completed.includes(lesson.id);
   const openStatus = done ? 'Bajarilgan' : lesson.id === progress.nextLessonId ? 'Joriy dars' : 'Takrorlash';
 
-  function changeTab(index: number) {
-    setTab(index);
-    if (index === 4) setPracticeVisited(true);
-  }
-
-  function tabKeys(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const target = event.key === 'ArrowRight' ? (index + 1) % tabs.length
-      : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
-        : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
-    if (target === null) return;
-    event.preventDefault();
-    changeTab(target);
-    document.getElementById(id + '-tab-' + target)?.focus();
-  }
+  useLayoutEffect(() => {
+    if (previousStage.current === stage) return;
+    previousStage.current = stage;
+    activePanel.current?.focus();
+  }, [stage]);
 
   async function finish() {
     if (saving) return;
     setSaving(true);
-    const success = await complete(lesson.id);
+    setResult(undefined);
+    const outcome = await complete(lesson.id);
     setSaving(false);
-    if (!success) return;
-    setFinished(true);
-    requestAnimationFrame(() => document.getElementById(id + '-finished')?.focus());
+    setResult(outcome);
+    if ('progress' in outcome) requestAnimationFrame(() => document.getElementById(id + '-finished')?.focus());
   }
 
   return <>
@@ -77,7 +71,7 @@ function LessonView({ lesson, progress, replay, complete }: {
       <p>Uchala mashqni to‘g‘ri bajardingiz. Yangi so‘zlarni lug‘atda qayta ko‘rishingiz mumkin.</p>
       <div className="course-actions">
         <Link className="course-button" href={routes.vocabulary + '?level=all&from=lesson'}>Dars so‘zlarini ko‘rish</Link>
-        {progress.nextLessonId ? <Link className="course-button filled" href={pathLinks.lesson(progress.nextLessonId)}>Navbatdagi dars <ArrowRight size={16} aria-hidden="true" /></Link>
+        {finished.nextLessonId ? <Link className="course-button filled" href={pathLinks.lesson(finished.nextLessonId)}>Navbatdagi dars <ArrowRight size={16} aria-hidden="true" /></Link>
           : <Link className="course-button filled" href={pathLinks.root}>O‘quv yo‘li</Link>}
       </div>
     </section> : <>
@@ -87,14 +81,14 @@ function LessonView({ lesson, progress, replay, complete }: {
         <p>{unit?.description}</p>
         <small className="course-lesson-meta"><BookOpen size={15} aria-hidden="true" />{fresh.length} yangi so‘z va ibora</small>
       </header>
-      <div className="course-panel course-lesson-tabs" role="tablist" aria-label="Dars mazmuni">
-        {tabs.map((label, index) => <button key={label} id={id + '-tab-' + index} role="tab" type="button" aria-selected={tab === index}
-          aria-controls={id + '-panel-' + index} tabIndex={tab === index ? 0 : -1}
-          onClick={() => changeTab(index)} onKeyDown={(event) => tabKeys(event, index)}>{label}</button>)}
-      </div>
-      {tabs.map((label, index) => <div key={label} className="course-lesson-panel" id={id + '-panel-' + index}
-        role="tabpanel" aria-labelledby={id + '-tab-' + index} tabIndex={0} hidden={tab !== index}>
-        {index === 0 && tab === index && <>
+      <nav className="course-panel course-lesson-tabs" aria-label="Dars bosqichlari">
+        {lessonStages.map(({ id: section, label }, index) => <Link key={section} id={id + '-step-' + index}
+          href={pathLinks.lesson(lesson.id, section)} aria-current={stage === section ? 'step' : undefined}>
+          <span aria-hidden="true">{index + 1}</span> {label}
+        </Link>)}
+      </nav>
+      <div className="course-lesson-panel" ref={activePanel} role="region" aria-labelledby={id + '-step-' + stageIndex} tabIndex={-1}>
+        {stage === 'intro' && <>
           <div className="course-lesson-intro">
             <section className="course-panel analysis-section">
               <h2><Target size={17} aria-hidden="true" /> Bu darsda nimalarni o‘rganasiz</h2>
@@ -103,12 +97,11 @@ function LessonView({ lesson, progress, replay, complete }: {
                 <li><Check size={16} aria-hidden="true" />Gaplardagi yangi so‘zlarni tahlil qilasiz.</li>
                 <li><Check size={16} aria-hidden="true" />Gap tuzish va tarjima mashqlarini bajarasiz.</li>
               </ul>
-              <button className="course-button filled" type="button" onClick={() => changeTab(1)}>Lug‘atdan boshlash <ArrowRight size={16} aria-hidden="true" /></button>
             </section>
             <section className="course-panel analysis-section"><h2><Layers3 size={17} aria-hidden="true" /> Dars tarkibi</h2>
               <ol className="course-lesson-outline">{descriptions.map((description, position) => <li key={description}>
-                <button type="button" onClick={() => changeTab(position + 1)}><span className="course-pill">{position + 1}</span>
-                  <span><strong>{tabs[position + 1]}</strong><small>{description}</small></span><ArrowRight size={16} aria-hidden="true" /></button>
+                <Link href={pathLinks.lesson(lesson.id, lessonStages[position + 1].id)}><span className="course-pill">{position + 1}</span>
+                  <span><strong>{lessonStages[position + 1].label}</strong><small>{description}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
               </li>)}</ol>
             </section>
           </div>
@@ -119,31 +112,42 @@ function LessonView({ lesson, progress, replay, complete }: {
             </Link>)}</div>
           </div>
         </>}
-        {index === 1 && tab === index && <section className="course-panel analysis-section">
-          <h2>Misollar va talaffuz</h2><Examples examples={lesson.examples} lessonId={lesson.id} />
-          <div className="course-actions"><button className="course-button filled" type="button" onClick={() => changeTab(2)}>Grammatikaga o‘tish <ArrowRight size={16} aria-hidden="true" /></button></div>
+        {stage === 'vocabulary' && <section className="course-panel analysis-section">
+          <h2>Misollar va talaffuz</h2><Examples examples={lesson.examples} lessonId={lesson.id} stage={stage} />
         </section>}
-        {index === 2 && tab === index && <>
+        {stage === 'grammar' && <>
           <section className="course-panel analysis-section"><h2>Qoida qanday ishlaydi?</h2><p>{lesson.rule}</p><p className="analysis-note">{lesson.takeaway}</p></section>
           <section className="course-panel analysis-section"><h2>Ko‘p uchraydigan xato</h2>
-            <del lang="en">{lesson.mistake[0]}</del><p><InteractiveSentence text={lesson.mistake[1]} lessonId={lesson.id} /></p><p>{lesson.mistake[2]}</p>
+            <del lang="en">{lesson.mistake[0]}</del><p><InteractiveSentence text={lesson.mistake[1]} lessonId={lesson.id} stage={stage} /></p><p>{lesson.mistake[2]}</p>
           </section>
         </>}
-        {index === 3 && tab === index && <section className="course-panel analysis-section">
+        {stage === 'word-analysis' && <section className="course-panel analysis-section">
           <h2>So‘z va iboralar</h2><p>Qo‘shimcha yoki birikmaning vazifasini ko‘rish uchun so‘zni oching.</p>
           <div className="course-lesson-words">{[...analyses].map((wordId) => {
             const word = wordsById.get(wordId);
-            return word && <Link key={wordId} href={pathLinks.word(wordId, lesson.id)}><span><strong lang="en">{word.original}</strong><small>{word.role}</small></span><Sparkles size={16} aria-hidden="true" /></Link>;
+            return word && <Link key={wordId} href={pathLinks.word(wordId, lesson.id, stage)}><span><strong lang="en">{word.original}</strong><small>{word.role}</small></span><Sparkles size={16} aria-hidden="true" /></Link>;
           })}</div>
-          <Examples examples={lesson.examples} lessonId={lesson.id} />
+          <Examples examples={lesson.examples} lessonId={lesson.id} stage={stage} />
         </section>}
-        {index === 4 && practiceVisited && <LessonPractice lesson={lesson} onBack={() => changeTab(0)} onComplete={() => void finish()} saving={saving} />}
-      </div>)}
+        <div hidden={stage !== 'practice'}>
+          <LessonPractice lesson={lesson} backHref={pathLinks.lesson(lesson.id, 'word-analysis')}
+            onComplete={() => void finish()} saving={saving} error={result && 'error' in result ? result.error : undefined} />
+        </div>
+        {next && <footer className="course-step-actions">
+          {previous && <Link className="course-button" href={pathLinks.lesson(lesson.id, previous.id)}>
+            <ArrowLeft size={16} aria-hidden="true" /> {previous.label}
+          </Link>}
+          <Link className="course-button filled course-step-next" href={pathLinks.lesson(lesson.id, next.id)}>
+            {next.nextAction} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </footer>}
+      </div>
     </>}
   </>;
 }
 
 export function LearningPathPage({ path, course: state, streak }: { path: string; course: ReturnType<typeof useCourseProgress>; streak?: number }) {
+  const { searchParams } = useRoute();
   const [, section, id, ...extra] = path.slice(pathLinks.root.length).split('/');
   const lesson = section === 'lesson' && !extra.length ? lessons.find((item) => item.id === id) : undefined;
   const word = section === 'word' && id && !extra.length ? wordsById.get(id) : undefined;
@@ -156,8 +160,9 @@ export function LearningPathPage({ path, course: state, streak }: { path: string
     {!error && <p role="status">O‘quv yo‘li yuklanmoqda…</p>}</>;
   else if (!lesson) content = <CourseOverview key={section ?? 'overview'} progress={progress} listing={section === 'lessons'} streak={streak} />;
   else if (courseState(progress.startLevel, progress.completed).isOpen(lesson)) {
-    const replay = progress.completed.includes(lesson.id) && new URLSearchParams(location.search).get('practice') === '1';
-    content = <LessonView key={lesson.id + String(replay)} lesson={lesson} progress={progress} replay={replay} complete={complete} />;
+    const replay = progress.completed.includes(lesson.id) && searchParams.get('practice') === '1';
+    const stage = readLessonStage(searchParams.get('step'), replay ? 'practice' : 'intro');
+    content = <LessonView key={lesson.id} lesson={lesson} progress={progress} stage={stage} complete={complete} />;
   } else content = <><CourseNavigation active="lessons" /><h1>Dars qulflangan</h1><p>Bu dars ochilishi uchun navbatdagi darsni yakunlang.</p></>;
 
   return <div className="container screen inner-screen course-workspace learning-path">

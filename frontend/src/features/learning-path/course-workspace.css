@@ -232,7 +232,7 @@ main .course-workspace {
   border-radius: 9px;
   background: var(--course-surface);
 }
-.course-filters button, .course-lesson-tabs button {
+.course-filters button, .course-lesson-tabs a {
   display: inline-flex;
   gap: 4px;
   align-items: center;
@@ -245,7 +245,7 @@ main .course-workspace {
   color: var(--muted);
   font-size: .83rem;
 }
-.course-filters button[aria-pressed="true"], .course-lesson-tabs button[aria-selected="true"] { background: var(--course-fill); color: var(--course-on-fill); font-weight: 700; }
+.course-filters button[aria-pressed="true"], .course-lesson-tabs a[aria-current="step"] { background: var(--course-fill); color: var(--course-on-fill); font-weight: 700; }
 .course-filters button:disabled { color: var(--muted); opacity: .68; }
 .course-empty { padding: 16px; }
 .course-lab-grid { display: grid; grid-template-columns: minmax(170px, .85fr) minmax(0, 2.35fr); gap: 12px; align-items: start; }
@@ -297,6 +297,10 @@ main .course-workspace {
   padding: 9px;
 }
 .analysis-forms strong svg { vertical-align: -.12em; }
+.analysis-forms .analysis-playable { grid-template-columns: minmax(0,1fr) auto; }
+.analysis-playable strong { display: block; }
+.analysis-playable .speak { align-self: center; }
+.analysis-context .analysis-example-label { font-size: .75rem; color: var(--muted); }
 .analysis-forms p, .analysis-examples p { font-size: .86rem; }
 .analysis-examples li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-block-start: 1px solid var(--course-border); }
 .analysis-examples .speak { flex: none; }
@@ -314,14 +318,22 @@ main .course-workspace {
   font-size: .86rem;
 }
 .analysis-note a { font-weight: 750; }
-.course-lesson-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
+.course-lesson-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 7px; }
+.course-lesson-tabs a { border: 1px solid transparent; font-weight: 700; }
+.course-lesson-tabs a span { font-variant-numeric: tabular-nums; opacity: .8; }
+.course-lesson-tabs a:not([aria-current]):hover { background: var(--course-current); color: var(--course-accent); }
+.course-lesson-tabs a[aria-current="step"] { border-color: currentColor; }
+.course-step-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-block-start: 4px; }
+.course-step-next { margin-inline-start: auto; }
+.course-lesson-panel { scroll-margin-block-start: 76px; }
+.path-practice > .notice { margin-block-start: 10px; }
 .course-lesson-panel:not([hidden]) { display: grid; gap: 12px; }
 .course-lesson-intro { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
 .course-objectives { display: grid; gap: 12px; margin-block: 14px; }
 .course-objectives li { display: flex; align-items: start; gap: 8px; }
 .course-objectives svg { flex: none; margin-block-start: 3px; color: var(--course-accent); }
 .course-lesson-outline { display: grid; gap: 6px; margin-block-start: 10px; }
-.course-lesson-outline button, .course-lesson-words a {
+.course-lesson-outline a, .course-lesson-words a {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -335,7 +347,7 @@ main .course-workspace {
   color: var(--ink);
 }
 .course-lesson-outline small, .course-lesson-words small { display: block; }
-.course-lesson-outline button > svg, .course-lesson-words a > svg { margin-inline-start: auto; flex: none; color: var(--course-accent); }
+.course-lesson-outline a > svg, .course-lesson-words a > svg { margin-inline-start: auto; flex: none; color: var(--course-accent); }
 .course-lesson-words { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 185px),1fr)); gap: 8px; margin-block-start: 9px; }
 .vocabulary-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px; }
 .vocabulary-secondary-filters { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -347,6 +359,7 @@ main .course-workspace {
   gap: 14px;
 }
 .vocabulary-study-word {
+  position: relative;
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 13px;
@@ -375,6 +388,10 @@ main .course-workspace {
 .vocabulary-card-header .vocabulary-word-badges { justify-content: end; }
 .vocabulary-card-header .course-chip { font-size: .7rem; text-transform: uppercase; letter-spacing: .025em; }
 .vocabulary-card-body h3 { margin: 0 0 4px; font-family: var(--display); font-size: 1.1rem; letter-spacing: -.025em; }
+.vocabulary-card-link { color: inherit; }
+.vocabulary-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.vocabulary-study-word button { position: relative; z-index: 1; }
+.vocabulary-card-link:focus-visible::after { outline: 2px solid var(--course-accent); outline-offset: -3px; }
 .vocabulary-card-body p { font-size: .88rem; line-height: 1.5; }
 .vocabulary-card-body .vocabulary-card-example { margin-block-start: 5px; font-size: .8rem; }
 .vocabulary-card-footer { border-block-start: 1px solid var(--course-border); padding-block-start: 8px; }
@@ -402,14 +419,14 @@ main .course-workspace {
 .word-state[data-state="mastered"] { background: var(--course-success-bg); color: var(--course-success-ink); }
 .vocabulary-detail .word-analysis { inline-size: min(100%, 900px); }
 @media (hover: hover) {
-  .course-nav a:hover, a.course-row:hover, .course-word-list a:hover, .course-lesson-outline button:hover,
+  .course-nav a:hover, a.course-row:hover, .course-word-list a:hover, .course-lesson-outline a:hover,
   .course-lesson-words a:hover, .course-button:not(.filled, :disabled):hover { background: var(--course-current); }
   .course-button.filled:hover:not(:disabled) { filter: brightness(.92); }
   .vocabulary-study-word:hover {
     border-color: color-mix(in srgb, var(--course-accent) 40%, var(--course-border));
     box-shadow: 0 4px 12px color-mix(in srgb, var(--course-fill) 9%, transparent);
   }
-  .vocabulary-word-link:hover { color: var(--ink); }
+  .vocabulary-study-word:has(.vocabulary-card-link:hover) .vocabulary-word-link { color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .vocabulary-study-word { transition: none; }

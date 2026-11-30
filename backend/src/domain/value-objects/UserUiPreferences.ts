@@ -59,6 +59,15 @@ export const defaultNotifications = {
   news: false,
 };
 
+export const newAccountNotifications: NotificationPreferences = {
+  ...defaultNotifications,
+  streak: true,
+  achievements: true,
+  progress: true,
+  weekly: true,
+  news: true,
+};
+
 export type NotificationPreferences = typeof defaultNotifications;
 export type AppearancePatch = Omit<Partial<ProfileAppearance>, 'content'> & {
   content?: Partial<ProfileAppearance['content']>;

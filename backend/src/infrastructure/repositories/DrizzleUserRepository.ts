@@ -12,6 +12,7 @@ import { User } from '../../domain/entities/User';
 import { referralRewardXp } from '../../domain/repositories/IReferralRepository';
 import { Email } from '../../domain/value-objects/Email';
 import { socialPlatforms } from '../../domain/value-objects/ProfileSocialLinks';
+import { newAccountNotifications } from '../../domain/value-objects/UserUiPreferences';
 import { NotFoundError } from '../../domain/errors/NotFoundError';
 import { UnavailableError } from '../../domain/errors/UnavailableError';
 import { DRIZZLE } from '../db/drizzle/drizzle.provider';
@@ -20,6 +21,7 @@ import {
   accountActions,
   avatarCleanupJobs,
   learnerProfiles,
+  userUiPreferences,
   users,
 } from '../db/drizzle/drizzle.schema';
 @Injectable()
@@ -118,6 +120,10 @@ export class DrizzleUserRepository implements IUserRepository {
         dailyStudyMinutes: preferences?.dailyStudyMinutes,
         studyLevel: preferences?.studyLevel,
         xpMultiplier: 1,
+      });
+      await tx.insert(userUiPreferences).values({
+        userId: r.id,
+        notifications: newAccountNotifications,
       });
       if (referralCode) {
         await tx.execute(sql`

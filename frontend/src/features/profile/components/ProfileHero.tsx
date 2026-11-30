@@ -48,7 +48,7 @@ export function ProfileHero({ user, identity, profile, token, appearance, layout
     triggerClassName={vertical ? 'profile-vertical-photo' : undefined} />;
 
   return <div className="customized-profile-hero">
-    <ProfileCover appearance={{ ...saved, layout }} user={user} identity={identity} level={profile?.level}
+    <ProfileCover appearance={{ ...saved, layout }} user={user} identity={identity} level={profile?.level} owner
       avatar={<ProfileAvatarEditor user={user} token={token} onUserChange={onUserChange} />}
       toolbar={<div className="profile-cover-toolbar" role="group" aria-label="Banner amallari">
         <button type="button" lang="en"

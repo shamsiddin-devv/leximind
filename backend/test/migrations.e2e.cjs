@@ -27,11 +27,13 @@ test('legacy adoption preserves data, rejects conflicts, and checks migration in
     await assert.rejects(migrate(pool), /Existing schema detected/);
     await migrate(pool, true);
     const { rows } = await pool.query(
-      'SELECT u.email,u.password_hash,p.level FROM users u JOIN learner_profiles p ON p.user_id=u.id',
+      'SELECT u.email,u.password_hash,u.profile_public,u.profile_sharing,p.level FROM users u JOIN learner_profiles p ON p.user_id=u.id',
     );
     assert.equal(rows.length, 1);
     assert.equal(rows[0].email, 'existing@example.com');
     assert.equal(rows[0].password_hash, 'retained-hash');
+    assert.equal(rows[0].profile_public, false);
+    assert.equal(rows[0].profile_sharing, false);
     assert.equal(rows[0].level, 'A1');
     await migrate(pool);
     await pool.query(

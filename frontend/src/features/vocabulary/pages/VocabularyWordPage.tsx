@@ -56,7 +56,7 @@ export function VocabularyWordPage({ path, token, onChange }: { path: string; to
         </button>
       </div>}
     </div>
-    <header className="course-heading"><h1><Sparkles size={23} aria-hidden="true" /> So‘z tahlili</h1></header>
+    <header className="course-heading"><h1><Sparkles size={23} aria-hidden="true" /> So‘z laboratoriyasi</h1></header>
     {saveError && <Notice error>{saveError}</Notice>}
     {(!valid || error) && <Notice error>{error || 'So‘z topilmadi.'}</Notice>}
     {valid && !word && !error && <p role="status">So‘z yuklanmoqda…</p>}
