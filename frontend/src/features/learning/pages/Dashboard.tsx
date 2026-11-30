@@ -25,6 +25,14 @@ const dailyWordMessages = {
   ru: ['Загружаем слово дня…', 'Сегодня слово недоступно.', 'Не удалось загрузить слово дня.'],
 } as const;
 
+// Accounts store one full name, and existing users can have entered their surname first.
+const surnameEnding = /^\p{L}{4,}(?:[oe]va?|[ое]ва?)$/iu;
+
+function greetingName(fullName: string) {
+  const [first, second] = fullName.trim().split(/\s+/);
+  return second && surnameEnding.test(first) && !surnameEnding.test(second) ? second : first;
+}
+
 export function Dashboard({ name, token, profile, plan, history, stats, busy, onStart, onActivity }: Props) {
   const language = useInterfaceLanguage();
   const copy = dashboardCopy[language];
@@ -34,7 +42,7 @@ export function Dashboard({ name, token, profile, plan, history, stats, busy, on
   const dayLabel = (date: Date) => language === 'uz' ? uzbekDays[weekDay(date)] : weekdayFormatter.format(date);
   const today = new Date(dateKey(new Date(), profile?.timezone) + 'T12:00:00Z');
   const weekday = weekDay(today);
-  const firstName = name.trim().split(/\s+/)[0];
+  const firstName = greetingName(name);
   const utcDay = dateKey(new Date(), 'UTC');
   const [daily, setDaily] = useState<{ word: Word | null; failed?: boolean; date: string }>();
   const dailyResult = daily?.date === utcDay ? daily : undefined;
