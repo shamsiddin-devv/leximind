@@ -182,6 +182,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
         appearance={profileAppearance} onUserChange={onUserChange} preferences={preferences} />
       : settingsSection ? <SettingsPage key={path} path={path} section={settingsSection} user={user} profile={snapshot?.profile} token={token}
         preferences={preferences} notifications={notifications} appearance={profileAppearance} statistics={snapshot?.stats} forecast={snapshot?.plan.forecast}
+        streak={snapshot?.plan.activity.currentStreak} gamesPlayed={snapshot?.gamesPlayed}
         onUserChange={onUserChange} onPasswordChanged={onSessionLost} onDeleted={onLogout} />
       : page?.intro ? <SectionIntroPage title={page.label} icon={page.icon} {...page.intro} />
       : <Dashboard name={user.fullName} token={token} profile={snapshot?.profile} plan={snapshot?.plan} history={snapshot?.history ?? []} stats={snapshot?.stats} busy={busy}

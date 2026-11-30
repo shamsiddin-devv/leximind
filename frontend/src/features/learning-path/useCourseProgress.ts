@@ -64,9 +64,9 @@ export function useCourseProgress(token: string, userId: string, level: Level | 
     return () => controller.abort();
   }, [enabled, token, userId, level, version, onChange]);
 
-  async function complete(id: string): Promise<CourseCompletion> {
+  async function complete(id: string, attemptId: string): Promise<CourseCompletion> {
     try {
-      const result = await api<CourseProgress>(path + '/complete', { token, method: 'POST', body: { lessonIds: [id] } });
+      const result = await api<CourseProgress>(path + '/complete', { token, method: 'POST', body: { lessonIds: [id], attemptId } });
       setProgress(result);
       clearMigrated(userId, result);
       onChange();

@@ -25,6 +25,9 @@
   font-size: 11px;
 }
 .stats-heatmap-footer strong { color: var(--ink); }
+.practice-heatmap-legend { display: flex; flex-wrap: wrap; gap: 5px 9px; list-style: none; margin-block: 10px 0; padding: 0; color: var(--muted); font-size: 11px; }
+.practice-heatmap-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.practice-heatmap-legend i { inline-size: 9px; block-size: 9px; border-radius: 3px; border: 1px solid var(--line); }
 
 @media (forced-colors: active) {
   .stats-heatmap button { border-color: ButtonText; }

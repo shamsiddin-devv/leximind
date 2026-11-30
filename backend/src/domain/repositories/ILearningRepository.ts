@@ -71,7 +71,12 @@ export interface LearningAnalytics {
     accuracy: number | null;
     newWords: number;
   }[];
-  days: { date: string; studySeconds: number }[];
+  days: {
+    date: string;
+    studySeconds: number;
+    gamesPlayed: number;
+    lessonsCompleted: number;
+  }[];
   months: { date: string; studySeconds: number }[];
   skills: Partial<
     Record<

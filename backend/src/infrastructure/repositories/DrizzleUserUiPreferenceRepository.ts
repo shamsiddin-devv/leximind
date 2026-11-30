@@ -34,6 +34,12 @@ export class DrizzleUserUiPreferenceRepository implements IUserUiPreferenceRepos
       })
       .from(userUiPreferences)
       .where(eq(userUiPreferences.userId, userId));
+    if (saved?.appearance) {
+      saved.appearance.content = {
+        ...defaultProfileAppearance.content,
+        ...saved.appearance.content,
+      };
+    }
     return (
       saved ?? {
         appearance: null,
@@ -72,6 +78,15 @@ export class DrizzleUserUiPreferenceRepository implements IUserUiPreferenceRepos
         .where(eq(userUiPreferences.userId, userId));
 
       let appearance = current?.appearance ?? null;
+      if (appearance) {
+        appearance = {
+          ...appearance,
+          content: {
+            ...defaultProfileAppearance.content,
+            ...appearance.content,
+          },
+        };
+      }
       let notifications = current?.notifications ?? null;
       let interfaceSettings = current?.interfaceSettings ?? null;
       let bannerPublicId = current?.bannerPublicId ?? null;

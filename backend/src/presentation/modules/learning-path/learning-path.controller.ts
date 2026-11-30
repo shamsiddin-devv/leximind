@@ -17,8 +17,10 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { LearningPath } from '../../../application/use-cases/learning/LearningPath';
 import { CEFR_LEVELS, type CefrLevel } from '../../../domain/entities/Word';
@@ -38,6 +40,10 @@ class CompleteLessonsDto {
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { each: true })
   @MaxLength(64, { each: true })
   lessonIds!: string[];
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsUUID('4')
+  attemptId?: string;
 }
 
 class StudyVocabularyDto extends PaginationDto {
@@ -77,7 +83,7 @@ export class LearningPathController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   complete(@CurrentUser() user: Identity, @Body() body: CompleteLessonsDto) {
-    return this.learningPath.complete(user.id, body.lessonIds);
+    return this.learningPath.complete(user.id, body.lessonIds, body.attemptId);
   }
 
   @Get('vocabulary')

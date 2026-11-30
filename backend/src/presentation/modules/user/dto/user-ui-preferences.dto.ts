@@ -34,6 +34,8 @@ class ContentPatchDto {
   @Optional() @IsBoolean() declare email?: boolean;
   @Optional() @IsBoolean() declare charts?: boolean;
   @Optional() @IsBoolean() declare achievements?: boolean;
+  @Optional() @IsBoolean() declare verticalStatistics?: boolean;
+  @Optional() @IsBoolean() declare verticalActivity?: boolean;
 }
 
 class ProfileMetricDto {

@@ -1,3 +1,4 @@
+import { BadRequestError } from '../../../domain/errors/BadRequestError';
 import type {
   ILearningPathRepository,
   StudyVocabularyFilters,
@@ -8,8 +9,10 @@ export class LearningPath {
   progress(userId: string) {
     return this.repository.getProgress(userId);
   }
-  complete(userId: string, lessonIds: readonly string[]) {
-    return this.repository.completeLessons(userId, lessonIds);
+  complete(userId: string, lessonIds: readonly string[], attemptId?: string) {
+    if (attemptId && lessonIds.length !== 1)
+      throw new BadRequestError('An attempt must identify exactly one lesson.');
+    return this.repository.completeLessons(userId, lessonIds, attemptId);
   }
   vocabulary(userId: string, filters: StudyVocabularyFilters) {
     return this.repository.listVocabulary(userId, filters);

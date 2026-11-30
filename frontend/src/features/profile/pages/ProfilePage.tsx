@@ -35,7 +35,9 @@ export function ProfilePage({ user, profile, statistics, streak, gamesPlayed, to
     fullName: draft.fullName?.trim() || user.fullName,
     bio: draft.bio === undefined ? user.bio : draft.bio.trim(),
   };
-  const summary = <ProfileActivitySummary token={token} statistics={statistics} streak={streak} gamesPlayed={gamesPlayed} />;
+  const summary = <ProfileActivitySummary token={token} statistics={statistics} streak={streak} gamesPlayed={gamesPlayed}
+    showStatistics={!vertical || !!appearance.saved.content.verticalStatistics}
+    showActivity={!vertical || !!appearance.saved.content.verticalActivity} />;
   return <div className="container screen inner-screen profile-page">
     <div className="customized-profile-layout" data-layout={layout}>
       <ProfileHero key={user.id} user={user} identity={identity} profile={profile} token={token}

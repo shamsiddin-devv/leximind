@@ -2040,7 +2040,10 @@ test('complete API and database lifecycle', async (t) => {
       language: 'ru', themeMode: 'dark', sidebarCollapsed: true,
       appearance: { accent: '#123ABC', density: 'compact', textSize: 'large', animations: false, reducedMotion: true },
     });
-    assert.deepEqual(updated.appearance.content, { bio: false, email: true, charts: true, achievements: true });
+    assert.deepEqual(updated.appearance.content, {
+      bio: false, email: true, charts: true, achievements: true,
+      verticalStatistics: false, verticalActivity: false,
+    });
     assert.equal(updated.appearance.banner, '/profile-banners/dunes.jpg');
     assert.equal(updated.notifications.review, false);
     const { body: afterOldImport } = await api.patch(endpoint).set(first).send({
@@ -2049,6 +2052,10 @@ test('complete API and database lifecycle', async (t) => {
     }).expect(200);
     assert.deepEqual(afterOldImport, updated);
     assert.deepEqual((await api.get(endpoint).set(second).expect(200)).body, updated);
+    await api.patch(endpoint).set(first).send({ appearance: { content: { verticalActivity: null } } }).expect(400);
+    await api.patch(endpoint).set(first).send({ appearance: { content: { verticalActivity: true } } }).expect(200);
+    const { body: withActivity } = await api.get(endpoint).set(second).expect(200);
+    assert.deepEqual(withActivity.appearance.content, { ...updated.appearance.content, verticalActivity: true });
 
     await api.patch('/api/users/me').set(first).send({ profilePublic: false }).expect(200);
     await api.get(shared).expect(404);
@@ -2560,7 +2567,7 @@ test('complete API and database lifecycle', async (t) => {
     const registration = await registerAccount({ fullName: 'Course Learner', email, password });
     const login = await api.post('/api/auth/login').send({ email, password }).expect(200);
     const learner = { Authorization: 'Bearer ' + login.body.accessToken };
-    const requestComplete = (lessonIds) => api.post('/api/learning-path/complete').set(learner).send({ lessonIds });
+    const requestComplete = (lessonIds, attemptId) => api.post('/api/learning-path/complete').set(learner).send({ lessonIds, attemptId });
     await api.patch('/api/profile').set(learner).send({ studyLevel: 'B2' }).expect(200);
     const initial = (await api.get('/api/learning-path').set(learner).expect(200)).body;
     assert.deepEqual(initial, { startLevel: 'B2', activeLevel: 'B2', unlockedLevel: 'B2', nextLessonId: 'reported-speech', completed: [] });
@@ -2601,6 +2608,25 @@ test('complete API and database lifecycle', async (t) => {
     await api.get('/api/learning-path/vocabulary/' + advanced.id).set(learner).expect(200);
     const { rows: [{ count }] } = await pool.query('SELECT count(*)::int AS count FROM user_course_lessons WHERE user_id=$1', [registration.body.id]);
     assert.equal(count, 2);
+    const repeatId = randomUUID();
+    await Promise.all([
+      requestComplete(['reported-speech'], repeatId).expect(200),
+      requestComplete(['reported-speech'], repeatId).expect(200),
+    ]);
+    await requestComplete(['passive-voice'], repeatId).expect(409);
+    await requestComplete(['passive-voice', 'reported-speech'], randomUUID()).expect(400);
+    await pool.query(
+      `INSERT INTO challenges(user_id,kind,payload,answers,created_at,expires_at,completed_at,result)
+       SELECT $1,'sequence_memory','{}','[]',now(),now()+interval '1 minute',now(),'{"score":0}'
+       FROM generate_series(1,2)`,
+      [registration.body.id],
+    );
+    const { body: analytics } = await api.get('/api/statistics/analytics').set(learner).expect(200);
+    const activity = analytics.days.find((day) => day.date === analytics.today);
+    assert.equal(activity.lessonsCompleted, 3);
+    assert.equal(activity.gamesPlayed, 2);
+    const { body: otherActivity } = await api.get('/api/statistics/analytics').set(other()).expect(200);
+    assert.ok(otherActivity.days.every((day) => day.lessonsCompleted === 0));
   });
   await t.test(
     'exercises a successful request for every documented API operation',

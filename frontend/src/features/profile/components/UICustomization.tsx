@@ -7,6 +7,7 @@ import type { Plan, Profile, Statistics, User } from '../../../shared/types/api'
 import { defaultProfileAppearance, profileBanners, profileMetrics, type ProfileAppearance, type ProfileMetric } from '../data/profileAppearance';
 import type { ProfileAppearanceState } from '../hooks/useAccountUiPreferences';
 import { PreferenceSection, PreferenceSwitch } from './PreferenceControls';
+import { ProfileActivitySummary } from './ProfileActivitySummary';
 import { ProfileBannerEditor } from './ProfileBannerEditor';
 import { ProfileBannerPreviews } from './ProfileBannerPreviews';
 import { ProfileCover, ProfileInsights } from './ProfilePresentation';
@@ -21,12 +22,17 @@ const heights = [{ value: 'low', label: 'Past' }, { value: 'medium', label: 'O�
 const contentOptions = [
   { id: 'bio', label: 'Bio' }, { id: 'email', label: 'Email manzili' }, { id: 'charts', label: 'Grafiklar' }, { id: 'achievements', label: 'Yutuqlar' },
 ] as const;
+const verticalContentOptions = [
+  { id: 'verticalStatistics', label: 'Statistikani ko‘rsatish' },
+  { id: 'verticalActivity', label: 'Faollikni ko‘rsatish' },
+] as const;
 
 type CustomizationProps = {
   appearance: ProfileAppearanceState; user: User; profile?: Profile; statistics?: Statistics; forecast?: Plan['forecast'];
+  token: string; streak?: number; gamesPlayed?: number;
 };
 
-export function UICustomization({ appearance: { saved, save, saveBanner, ready, saving, error, retry }, user, profile, statistics, forecast }: CustomizationProps) {
+export function UICustomization({ appearance: { saved, save, saveBanner, ready, saving, error, retry }, user, profile, statistics, forecast, token, streak, gamesPlayed }: CustomizationProps) {
   const [announcement, setAnnouncement] = useState('');
   const sortList = useRef<HTMLOListElement>(null);
   const vertical = saved.layout === 'vertical';
@@ -74,6 +80,14 @@ export function UICustomization({ appearance: { saved, save, saveBanner, ready, 
           </span>
         </label>)}
       </div>
+    </PreferenceSection>
+
+    <PreferenceSection id="customization-vertical-content" title="Vertikal profil bo‘limlari"
+      description="Vertikal maketda va telefonda qaysi bo‘limlar ko‘rinishini tanlang.">
+      {verticalContentOptions.map(({ id, label }) => <SettingsField key={id} id={'customization-' + id} label={label}>
+        <PreferenceSwitch id={'customization-' + id} checked={!!saved.content[id]} disabled={!ready}
+          onChange={(checked) => { void save({ content: { [id]: checked } }).catch(() => { /* Shown below. */ }); }} />
+      </SettingsField>)}
     </PreferenceSection>
 
     <PreferenceSection id="customization-banner" title="Banner sozlamalari" description="Rasm, joylashuv va matn o‘qilishini sozlang.">
@@ -190,7 +204,10 @@ export function UICustomization({ appearance: { saved, save, saveBanner, ready, 
                   {!user.emailVerifiedAt && <small>Email manzilingizni tasdiqlash tavsiya etiladi.</small>}
                 </section>}
               </div>
-              <ProfileInsights appearance={saved} user={user} profile={profile} statistics={statistics} forecast={forecast} preview />
+              {vertical && <ProfileActivitySummary preview token={token} statistics={statistics} streak={streak} gamesPlayed={gamesPlayed}
+                showStatistics={!!saved.content.verticalStatistics} showActivity={!!saved.content.verticalActivity} />}
+              <ProfileInsights appearance={saved} user={user} profile={profile} statistics={statistics} forecast={forecast} preview
+                showStatistics={!vertical} />
             </div>
           </div>
         </div>

@@ -50,6 +50,7 @@ export abstract class ILearningPathRepository {
   abstract completeLessons(
     userId: string,
     lessonIds: readonly string[],
+    attemptId?: string,
   ): Promise<CourseProgress>;
   abstract listVocabulary(
     userId: string,

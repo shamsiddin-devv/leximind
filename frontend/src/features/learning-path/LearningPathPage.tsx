@@ -30,7 +30,7 @@ function Examples({ examples, lessonId, stage }: { examples: readonly Sentence[]
 }
 
 function LessonView({ lesson, progress, stage, complete }: {
-  lesson: CourseLesson; progress: CourseProgress; stage: LessonStage; complete: (id: string) => Promise<CourseCompletion>;
+  lesson: CourseLesson; progress: CourseProgress; stage: LessonStage; complete: (id: string, attemptId: string) => Promise<CourseCompletion>;
 }) {
   const id = useId();
   const stageIndex = lessonStages.findIndex(({ id }) => id === stage);
@@ -38,6 +38,7 @@ function LessonView({ lesson, progress, stage, complete }: {
   const next = lessonStages[stageIndex + 1];
   const previousStage = useRef(stage);
   const activePanel = useRef<HTMLDivElement>(null);
+  const attemptId = useRef<string>(null);
   const [result, setResult] = useState<CourseCompletion>();
   const [saving, setSaving] = useState(false);
   const finished = result && 'progress' in result ? result.progress : undefined;
@@ -57,7 +58,8 @@ function LessonView({ lesson, progress, stage, complete }: {
     if (saving) return;
     setSaving(true);
     setResult(undefined);
-    const outcome = await complete(lesson.id);
+    attemptId.current ??= crypto.randomUUID();
+    const outcome = await complete(lesson.id, attemptId.current);
     setSaving(false);
     setResult(outcome);
     if ('progress' in outcome) requestAnimationFrame(() => document.getElementById(id + '-finished')?.focus());

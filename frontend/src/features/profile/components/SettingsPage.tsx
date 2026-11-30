@@ -15,13 +15,15 @@ import { NotificationSettings } from './NotificationSettings';
 import { UICustomization } from './UICustomization';
 import './SettingsForms.css';
 
-export function SettingsPage({ path, section, user, profile, statistics, forecast, appearance, token, preferences, notifications, onUserChange, onPasswordChanged, onDeleted }: {
+export function SettingsPage({ path, section, user, profile, statistics, forecast, streak, gamesPlayed, appearance, token, preferences, notifications, onUserChange, onPasswordChanged, onDeleted }: {
   path: string;
   section: NavigationItem;
   user: User;
   profile?: Profile;
   statistics?: Statistics;
   forecast?: Plan['forecast'];
+  streak?: number;
+  gamesPlayed?: number;
   appearance: ProfileAppearanceState;
   token: string;
   preferences: PreferenceSave;
@@ -54,7 +56,8 @@ export function SettingsPage({ path, section, user, profile, statistics, forecas
       panel = <AppearanceSettings />;
       break;
     case routes.settingsCustomization:
-      panel = <UICustomization appearance={appearance} user={user} profile={profile} statistics={statistics} forecast={forecast} />;
+      panel = <UICustomization appearance={appearance} user={user} profile={profile} statistics={statistics} forecast={forecast}
+        token={token} streak={streak} gamesPlayed={gamesPlayed} />;
       break;
     case routes.settingsPrivacy:
       panel = <PrivacySettings user={user} token={token} onUserChange={onUserChange} onDeleted={onDeleted} />;

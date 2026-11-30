@@ -59,6 +59,7 @@ export const learningAnalyticsQuery = `${learningActivityCtes}, totals AS (
     FROM events
   ), daily AS (
     SELECT day, sum(seconds) AS seconds, sum(xp) AS xp,
+      count(*) FILTER (WHERE learning AND NOT session)::integer AS games,
       sum(hits) FILTER (WHERE skill IS NOT NULL) AS hits,
       sum(attempts) FILTER (WHERE skill IS NOT NULL) AS attempts
     FROM events GROUP BY day
@@ -73,10 +74,23 @@ export const learningAnalyticsQuery = `${learningActivityCtes}, totals AS (
     LEFT JOIN daily d ON d.day>=w.start AND d.day<w.start+interval '7 days'
     LEFT JOIN weekly_words n ON n.week=w.start::date
     GROUP BY w.start,n.words
+  ), lesson_activity AS (
+    SELECT (l.completed_at AT TIME ZONE p.timezone)::date AS day, count(*)::integer AS lessons
+    FROM calendar p
+    CROSS JOIN LATERAL (
+      SELECT completed_at FROM user_course_lessons WHERE user_id=$1
+        AND completed_at >= (p.week_start-77)::timestamp AT TIME ZONE p.timezone AND completed_at<=now()
+      UNION ALL
+      SELECT completed_at FROM course_lesson_attempts WHERE user_id=$1 AND repetition
+        AND completed_at >= (p.week_start-77)::timestamp AT TIME ZONE p.timezone AND completed_at<=now()
+    ) l
+    GROUP BY 1
   ), heatmap AS (
-    SELECT x.day::date AS date, floor(coalesce(d.seconds,0))::float8 AS "studySeconds"
+    SELECT x.day::date AS date, floor(coalesce(d.seconds,0))::float8 AS "studySeconds",
+      coalesce(d.games,0) AS "gamesPlayed", coalesce(l.lessons,0) AS "lessonsCompleted"
     FROM calendar p CROSS JOIN LATERAL generate_series(p.week_start-77, p.week_start+6, interval '1 day') AS x(day)
     LEFT JOIN daily d ON d.day=x.day::date
+    LEFT JOIN lesson_activity l ON l.day=x.day::date
   ), monthly AS (
     SELECT m.start::date AS date, floor(coalesce(sum(d.seconds),0))::float8 AS "studySeconds"
     FROM calendar p CROSS JOIN LATERAL generate_series(p.month_start-interval '5 months', p.month_start, interval '1 month') AS m(start)

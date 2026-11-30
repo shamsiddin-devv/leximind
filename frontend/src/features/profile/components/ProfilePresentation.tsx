@@ -87,15 +87,15 @@ export function ProfileCover({ appearance, user, identity = user, level, avatar,
   </section>;
 }
 
-export function ProfileInsights({ appearance, user, profile, statistics, forecast = [], preview }: ProfileData & {
-  appearance: ProfileAppearance; preview?: boolean;
+export function ProfileInsights({ appearance, user, profile, statistics, forecast = [], preview, showStatistics = true }: ProfileData & {
+  appearance: ProfileAppearance; preview?: boolean; showStatistics?: boolean;
 }) {
   const enabled = appearance.metrics.filter(({ visible }) => visible);
   const peak = Math.max(1, ...forecast.map(({ count }) => count));
   const Heading = preview ? 'h3' : 'h2';
 
   return <div className="profile-insights">
-    {enabled.length > 0 && <section className="panel profile-insight-panel" aria-label="O‘rganish statistikasi">
+    {showStatistics && enabled.length > 0 && <section className="panel profile-insight-panel" aria-label="O‘rganish statistikasi">
       <Heading>O‘rganish statistikasi</Heading>
       <dl className="customized-profile-stats" data-style={appearance.statsStyle}>
         {enabled.map(({ id }) => {

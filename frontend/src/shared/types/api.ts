@@ -132,7 +132,7 @@ export type LearningSkill = 'vocabulary' | 'grammar' | 'listening' | 'speaking' 
 export type LearningAnalytics = {
   today: string; totalXp: number; activeWords: number; accuracy: number | null; studySeconds: number;
   weeks: { date: string; xp: number; accuracy: number | null; newWords: number }[];
-  days: { date: string; studySeconds: number }[];
+  days: { date: string; studySeconds: number; gamesPlayed?: number; lessonsCompleted?: number }[];
   months: { date: string; studySeconds: number }[];
   skills: Partial<Record<LearningSkill, number>>;
 };

@@ -77,7 +77,11 @@ export class LearningPathRepository implements ILearningPathRepository {
     });
   }
 
-  completeLessons(userId: string, lessonIds: readonly string[]) {
+  completeLessons(
+    userId: string,
+    lessonIds: readonly string[],
+    attemptId?: string,
+  ) {
     return this.transaction(async (client) => {
       const { level, lessons, completed } = await this.load(
         client,
@@ -87,6 +91,21 @@ export class LearningPathRepository implements ILearningPathRepository {
       const requested = new Set(lessonIds);
       if (lessonIds.some((id) => !lessons.some((lesson) => lesson.id === id)))
         throw new NotFoundError('Lesson not found.');
+      if (attemptId) {
+        const {
+          rows: [prior],
+        } = await client.query<{ lesson_id: string }>(
+          'SELECT lesson_id FROM course_lesson_attempts WHERE user_id=$1 AND id=$2',
+          [userId, attemptId],
+        );
+        if (prior) {
+          if (prior.lesson_id !== lessonIds[0])
+            throw new ConflictError(
+              'Attempt already belongs to another lesson.',
+            );
+          return resolveCourseProgress(level, lessons, completed);
+        }
+      }
       const finished: string[] = [];
       for (const lesson of lessons) {
         if (!requested.has(lesson.id) || completed.has(lesson.id)) continue;
@@ -113,6 +132,12 @@ export class LearningPathRepository implements ILearningPathRepository {
           ON CONFLICT (user_id,word_id) DO NOTHING
         `,
           [userId, finished],
+        );
+      }
+      if (attemptId) {
+        await client.query(
+          'INSERT INTO course_lesson_attempts(user_id,id,lesson_id,repetition) VALUES ($1,$2,$3,$4)',
+          [userId, attemptId, lessonIds[0], finished.length === 0],
         );
       }
       return resolveCourseProgress(level, lessons, completed);

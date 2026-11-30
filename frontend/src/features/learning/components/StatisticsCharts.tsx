@@ -130,14 +130,30 @@ export function SkillRadar({ skills }: { skills: LearningAnalytics['skills'] }) 
   </svg>;
 }
 
-export function ActivityHeatmap({ days, today }: Pick<LearningAnalytics, 'days' | 'today'>) {
+const practiceLegend = ['0', '1', '2–3', '4', '5+'];
+type ActivityDay = LearningAnalytics['days'][number];
+
+function practices(day: ActivityDay) {
+  return (day.gamesPlayed ?? 0) + (day.lessonsCompleted ?? 0);
+}
+
+function practiceLabel(day: ActivityDay) {
+  return `${day.gamesPlayed ?? 0} ta o‘yin · ${day.lessonsCompleted ?? 0} ta dars`;
+}
+
+export function ActivityHeatmap({ days, today, metric = 'duration' }: Pick<LearningAnalytics, 'days' | 'today'> & {
+  metric?: 'duration' | 'practice';
+}) {
   const dates = useRef<(HTMLButtonElement | null)[]>([]);
   const [selected, setSelected] = useState<number>();
   const firstFuture = days.findIndex((item) => item.date > today);
   const latest = firstFuture === -1 ? days.length - 1 : firstFuture - 1;
   const current = selected ?? Math.max(0, latest);
+  const byPractice = metric === 'practice';
   const weekdayTotals = weekdays.map((_, weekday) => days.reduce(
-    (sum, item, index) => sum + (index % 7 === weekday && item.date <= today ? item.studySeconds : 0), 0,
+    (sum, item, index) => sum + (index % 7 === weekday && item.date <= today
+      ? byPractice ? practices(item) : item.studySeconds
+      : 0), 0,
   ));
   const peakDay = Math.max(...weekdayTotals);
   const total = weekdayTotals.reduce((sum, value) => sum + value, 0);
@@ -153,22 +169,27 @@ export function ActivityHeatmap({ days, today }: Pick<LearningAnalytics, 'days' 
 
   const day = selected === undefined ? undefined : days[selected];
   return <>
+    {byPractice && <ul className="stats-legend practice-heatmap-legend" aria-label="Kunlik mashg‘ulotlar soni bo‘yicha ranglar">
+      {practiceLegend.map((label, index) => <li key={label}><i data-intensity={index} aria-hidden="true" />{label}</li>)}
+    </ul>}
     <div className="stats-heatmap" role="group" aria-label="Kunlik faollik. Kunlar bo‘yicha strelkalar yordamida o‘ting.">
-      {days.map(({ date: day, studySeconds }, index) => {
-        const minutes = studySeconds / 60;
-        const level = minutes >= 20 ? 4 : minutes >= 10 ? 3 : minutes >= 5 ? 2 : studySeconds > 0 ? 1 : 0;
-        const label = activityDate(day) + ' · ' + duration(studySeconds);
-        return <button key={day} ref={(element) => { dates.current[index] = element; }}
-          type="button" disabled={day > today} tabIndex={index === current ? 0 : -1}
-          aria-label={label} aria-current={day === today ? 'date' : undefined} title={label}
+      {days.map((item, index) => {
+        const { date, studySeconds } = item;
+        const count = byPractice ? practices(item) : studySeconds / 60;
+        const [medium, high, peak] = byPractice ? [2, 4, 5] : [5, 10, 20];
+        const level = count >= peak ? 4 : count >= high ? 3 : count >= medium ? 2 : count > 0 ? 1 : 0;
+        const label = activityDate(date) + ' · ' + (byPractice ? practiceLabel(item) : duration(studySeconds));
+        return <button key={date} ref={(element) => { dates.current[index] = element; }}
+          type="button" disabled={date > today} tabIndex={index === current ? 0 : -1}
+          aria-label={label} aria-current={date === today ? 'date' : undefined} title={label}
           data-intensity={level} onFocus={() => setSelected(index)} onClick={() => setSelected(index)}
           onKeyDown={(event) => move(event, index)} />;
       })}
     </div>
     <div className="stats-heatmap-footer">
-      <span>{day ? <><time dateTime={day.date}>{activityDate(day.date)}</time> · <strong>{duration(day.studySeconds)}</strong></>
+      <span>{day ? <><time dateTime={day.date}>{activityDate(day.date)}</time> · <strong>{byPractice ? practiceLabel(day) : duration(day.studySeconds)}</strong></>
         : <>Eng faol kun · <strong>{peakDay > 0 ? weekdays[weekdayTotals.indexOf(peakDay)] : '—'}</strong></>}</span>
-      <span>Jami · <strong>{duration(total)}</strong></span>
+      <span>Jami · <strong>{byPractice ? total + ' ta mashg‘ulot' : duration(total)}</strong></span>
     </div>
   </>;
 }

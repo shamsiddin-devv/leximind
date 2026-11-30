@@ -27,7 +27,7 @@ export type ProfileAppearance = {
   position: 'left' | 'center' | 'right';
   height: 'low' | 'medium' | 'high';
   overlay: number;
-  content: { bio: boolean; email: boolean; charts: boolean; achievements: boolean };
+  content: { bio: boolean; email: boolean; charts: boolean; achievements: boolean; verticalStatistics: boolean; verticalActivity: boolean };
   statsStyle: 'grid' | 'list';
   metrics: { id: ProfileMetric; visible: boolean }[];
 };
@@ -45,7 +45,7 @@ export const defaultProfileAppearance: ProfileAppearance = {
   position: 'center',
   height: 'medium',
   overlay: 25,
-  content: { bio: true, email: true, charts: true, achievements: true },
+  content: { bio: true, email: true, charts: true, achievements: true, verticalStatistics: false, verticalActivity: false },
   statsStyle: 'grid',
   metrics: profileMetrics.map(({ id }) => ({ id, visible: true })),
 };
