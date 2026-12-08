@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BellRing, X } from 'lucide-react';
 import { api, ApiError, explain } from '../shared/services/api';
-import type { Activity, Level, Profile, Round, Session, User } from '../shared/types/api';
+import type { Activity, Level, Profile, Session, User } from '../shared/types/api';
 import { Notice } from '../shared/components/UI';
 import { SectionIntroPage } from '../shared/components/SectionIntroPage';
 import { ReferralsPage } from '../features/referrals/ReferralsPage';
@@ -22,6 +22,8 @@ import { useStudyReminder } from '../features/learning/hooks/useStudyReminder';
 import { GamesPage } from '../features/practice/pages/GamesPage';
 import { MistakesNotebookPage } from '../features/practice/pages/MistakesNotebookPage';
 import { Practice } from '../features/practice/pages/Practice';
+import { gameScope, removeGame, savedGame } from '../features/practice/gameCheckpoints';
+import { useGamePlay } from '../features/practice/useGamePlay';
 import { Review } from '../features/review/pages/Review';
 import { ReviewCenterPage } from '../features/review/pages/ReviewCenterPage';
 import { VocabularyWordPage } from '../features/vocabulary/pages/VocabularyWordPage';
@@ -44,7 +46,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
   const { snapshot, error: dataError, reload, updateProfile } = useLearningData(token, onSessionLost);
   const preferences = usePreferenceSave(token, updateProfile);
   const { appearance: profileAppearance, notifications } = useAccountUiPreferences(user.id, token);
-  const [round, setRound] = useState<{ source: string; value: Round }>();
+  const games = useGamePlay(path, user.id, token, onSessionLost);
   const [review, setReview] = useState<{ source: string; value: Session }>();
   const [busy, setBusy] = useState(false);
   const [soundSaving, setSoundSaving] = useState(false);
@@ -54,7 +56,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
   const sidebarCollapsed = useInterfaceSetting('sidebarCollapsed');
   const [error, setError] = useState('');
   const startRequest = useRef<AbortController | null>(null);
-  const currentRound = round?.source === path ? round.value : undefined;
+  const currentRound = games.round;
   const currentReview = review?.source === path ? review.value : undefined;
   const sound = snapshot?.profile.feedbackAudioEnabled ?? true;
   const autoplayPronunciation = snapshot?.profile.autoplayPronunciation ?? false;
@@ -65,13 +67,14 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
     parent === routes.learningPath || parent === routes.vocabulary || path === routes.games, reload);
   const settingsSection = settingsNavigation.items.find((item) => item.href === settingsParent(path));
 
-  function endPractice() {
+  function endReview() {
     startRequest.current?.abort();
     startRequest.current = null;
-    setBusy(false); setRound(undefined); setReview(undefined); setError('');
+    setBusy(false); setReview(undefined); setError('');
   }
+  function endPractice() { endReview(); games.close(); }
   useEffect(() => {
-    endPractice();
+    endReview();
     return () => { startRequest.current?.abort(); };
   }, [path]);
 
@@ -82,20 +85,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
   async function startActivity(kind: Activity, cefrLevel?: Level, topic?: string) {
     if (kind === 'assessment') { navigate(routes.cefrAssessment); return; }
     if (startRequest.current) return;
-    const request = new AbortController();
-    startRequest.current = request;
-    setBusy(true); setError('');
-    try {
-      const value = await api<Round>('/games', {
-        token, method: 'POST', signal: request.signal, body: { gameType: kind, cefrLevel, topic },
-      });
-      if (!request.signal.aborted) { setRound({ source: path, value }); window.scrollTo(0, 0); }
-    } catch (failure) {
-      if (!request.signal.aborted) handleFailure(failure, { 409: cefrLevel ? `${cefrLevel} darajasi uchun lug‘atda so‘zlar yetarli emas.`
-        : kind === 'mistake_words' ? 'Hozir qayta ishlash uchun xatolar yo‘q.' : 'Bu mashq uchun lug‘atda mos material yetarli emas.' });
-    } finally {
-      if (startRequest.current === request) { startRequest.current = null; setBusy(false); }
-    }
+    await games.start(kind, cefrLevel, topic);
   }
 
   async function daily() {
@@ -145,7 +135,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
     sound={sound} soundAvailable={Boolean(snapshot) && !soundSaving} onToggleSound={() => void toggleSound()}
     collapsed={sidebarCollapsed} onCollapsedChange={(collapsed) => updateInterfaceSettings({ sidebarCollapsed: collapsed })}
     tourEligible={tourEligible} onExitPractice={endPractice} loggingOut={loggingOut} onLogout={() => void logout()}>
-    {(error || dataError) && <div className="container global-notice"><Notice error>{error || dataError}</Notice>
+    {(error || games.error || dataError) && <div className="container global-notice"><Notice error>{error || games.error || dataError}</Notice>
       {dataError && <button className="button secondary" onClick={reload}>Qayta urinish</button>}</div>}
     {reminder.visible && !currentRound && !currentReview && <div className="container global-notice">
       <aside className="notice study-reminder" aria-label="O‘rganish eslatmasi">
@@ -154,7 +144,15 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
         <button type="button" className="button quiet" aria-label="Eslatmani yopish" onClick={reminder.dismiss}><X size={17} aria-hidden="true" /></button>
       </aside>
     </div>}
-    {currentRound ? <Practice key={currentRound.id} round={currentRound} token={token} onDone={reload} onClose={() => { endPractice(); reload(); }} soundEnabled={sound} autoplayPronunciation={autoplayPronunciation} />
+    {currentRound ? <Practice key={currentRound.id} round={currentRound} token={token} userId={user.id}
+      onDone={() => { removeGame(user.id, currentRound.id); reload(); }}
+      onClose={() => {
+        if (currentRound.result || (currentRound.kind === 'word_rush' && Date.parse(currentRound.expiresAt ?? '') <= Date.now()))
+          removeGame(user.id, currentRound.id);
+        endPractice(); reload();
+      }}
+      soundEnabled={sound} autoplayPronunciation={autoplayPronunciation} />
+      : games.restoring ? <div className="container inner-screen" role="status">Raund tiklanmoqda…</div>
       : currentReview ? <Review key={currentReview.id} initial={currentReview} token={token} onDone={reload} onClose={() => { endPractice(); reload(); }}
         autoplayPronunciation={autoplayPronunciation}
         doneActionLabel={path === routes.studyPlan ? 'Rejaga qaytish' : path === routes.learningSessions ? 'Seanslar tarixiga' : undefined} />
@@ -165,17 +163,18 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
       : parent === routes.vocabulary ? <VocabularyWordPage key={path} path={path} token={token} onChange={reload} />
       : path === routes.referrals ? <ReferralsPage token={token} />
       : path === routes.collections ? <CollectionsPage key={user.id} token={token} userId={user.id} />
-      : path === routes.topics ? <TopicsExplorerPage key={user.id} token={token} busy={busy}
+      : path === routes.topics ? <TopicsExplorerPage key={user.id} token={token} busy={busy || games.busy}
         onStart={(topic) => void startActivity('type_word', undefined, topic)} />
-      : path === routes.games ? <GamesPage busy={busy} scores={snapshot?.scores ?? []} courseReviewId={course.progress?.completed.at(-1)} onActivity={(kind) => void startActivity(kind)} />
+      : path === routes.games ? <GamesPage busy={games.busy} scores={snapshot?.scores ?? []} courseReviewId={course.progress?.completed.at(-1)}
+        canResume={(kind) => Boolean(savedGame(user.id, gameScope(kind)))} onActivity={(kind) => void startActivity(kind)} />
       : path === routes.mistakes ? <MistakesNotebookPage key={user.id} token={token} />
       : path === routes.learningPath || path.startsWith(routes.learningPath + '/') ? <Suspense fallback={<div className="container inner-screen" role="status">Darslar yuklanmoqda…</div>}>
-        <LearningPathPage key={user.id} path={path} course={course} streak={snapshot?.plan.activity.currentStreak} />
+        <LearningPathPage key={user.id} userId={user.id} path={path} course={course} streak={snapshot?.plan.activity.currentStreak} />
       </Suspense>
       : path === routes.learningSessions ? <LearningSessionsPage token={token} profile={snapshot?.profile} plan={snapshot?.plan}
-        busy={busy} planFailed={Boolean(dataError)} onStart={() => void daily()} />
+        busy={busy || games.busy} planFailed={Boolean(dataError)} onStart={() => void daily()} />
       : path === routes.studyPlan ? <StudyPlanPage profile={snapshot?.profile} plan={snapshot?.plan}
-        busy={busy} planFailed={Boolean(dataError)} onStart={() => void daily()} onPractice={(kind) => void startActivity(kind)} />
+        busy={busy || games.busy} planFailed={Boolean(dataError)} onStart={() => void daily()} onPractice={(kind) => void startActivity(kind)} />
       : path === routes.statistics ? <StatisticsPage key={user.id} token={token} />
       : path === routes.learningCalendar ? <LearningCalendarPage key={user.id} token={token} streak={snapshot?.plan.activity.currentStreak} />
       : path === routes.achievements ? <AchievementsPage key={user.id} token={token} />
@@ -190,7 +189,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
         streak={snapshot?.plan.activity.currentStreak} gamesPlayed={snapshot?.gamesPlayed}
         onUserChange={onUserChange} onPasswordChanged={onSessionLost} onDeleted={onLogout} />
       : page?.intro ? <SectionIntroPage title={page.label} icon={page.icon} {...page.intro} />
-      : <Dashboard name={user.fullName} token={token} profile={snapshot?.profile} plan={snapshot?.plan} history={snapshot?.history ?? []} stats={snapshot?.stats} busy={busy}
+      : <Dashboard name={user.fullName} token={token} profile={snapshot?.profile} plan={snapshot?.plan} history={snapshot?.history ?? []} stats={snapshot?.stats} busy={busy || games.busy}
         onStart={() => void daily()} onActivity={(kind) => void startActivity(kind)} />}
   </AppLayout>;
 }

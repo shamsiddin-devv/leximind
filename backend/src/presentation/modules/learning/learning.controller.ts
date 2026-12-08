@@ -27,6 +27,7 @@ import {
   StartGameDto,
   SubmitAnswersDto,
   SubmitAttemptDto,
+  GameTimerDto,
   MistakesNotebookDto,
   ResolveMistakeDto,
   RetryMistakeDto,
@@ -231,6 +232,19 @@ export class LearningController {
   @Get('games/:id')
   gameById(@CurrentUser() u: Identity, @Param('id', ParseUUIDPipe) id: string) {
     return this.challenges.game(u.id, id);
+  }
+  @Patch('games/:id/timer')
+  gameTimer(
+    @CurrentUser() u: Identity,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: GameTimerDto,
+  ) {
+    return this.challenges.gameTimer(
+      u.id,
+      id,
+      dto.paused,
+      dto.expectedDeadline,
+    );
   }
   @Post('games/:id/submit') @HttpCode(200) submitGame(
     @CurrentUser() u: Identity,

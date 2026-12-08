@@ -20,6 +20,7 @@ export interface ChallengeTransaction {
   lockStudyLevel(userId: string): Promise<CefrLevel>;
   finish(data: ChallengeData, result: ChallengeResult): Promise<void>;
   saveAttempts(data: ChallengeData): Promise<void>;
+  saveRushClock(data: ChallengeData): Promise<void>;
   audioEnabled(userId: string): Promise<boolean>;
   recordNotebookMistakes(
     data: ChallengeData,

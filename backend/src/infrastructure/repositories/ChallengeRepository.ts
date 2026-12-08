@@ -90,6 +90,13 @@ class PgChallengeTransaction implements ChallengeTransaction {
     ]);
   }
 
+  async saveRushClock(data: ChallengeData) {
+    await this.c.query(
+      "UPDATE challenges SET payload=jsonb_set(payload,'{rushClock}',$2::jsonb) WHERE id=$1",
+      [data.id, JSON.stringify(data.payload.rushClock)],
+    );
+  }
+
   async audioEnabled(userId: string) {
     const { rows } = await this.c.query<{ enabled: boolean }>(
       'SELECT feedback_audio_enabled AS enabled FROM learner_profiles WHERE user_id=$1',

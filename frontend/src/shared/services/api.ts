@@ -40,7 +40,7 @@ export function observeUnauthorized(listener: (rejectedToken: string) => Promise
   return () => { unauthorizedListeners.delete(listener); };
 }
 
-export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
   if (options.token) headers.set('Authorization', 'Bearer ' + options.token);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -49,6 +49,7 @@ export async function api<T>(path: string, options: { token?: string; method?: s
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     signal: options.signal,
+    keepalive: options.keepalive,
   });
   let response = await request();
   if (response.status === 401 && response.headers.get('WWW-Authenticate')?.includes('invalid_token') && options.token && !options.signal?.aborted) {

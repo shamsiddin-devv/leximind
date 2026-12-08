@@ -46,6 +46,7 @@ export interface ChallengePayload {
   previewMs?: number;
   wordIds?: string[];
   promotion?: { from: CefrLevel; target: CefrLevel };
+  rushClock?: { remainingMs: number; deadline: string | null };
 }
 export interface ChallengeData {
   id: string;
@@ -157,6 +158,31 @@ export function createChallenge(
 }
 export class Challenge {
   constructor(readonly data: ChallengeData) {}
+
+  changeRushClock(
+    paused: boolean,
+    expectedDeadline: string | undefined,
+    now: Date,
+  ) {
+    const clock = this.data.payload.rushClock;
+    if (!clock || this.data.completedAt || now >= this.data.expiresAt)
+      return false;
+    if (paused && clock.deadline && clock.deadline === expectedDeadline) {
+      clock.remainingMs = Math.max(
+        0,
+        Date.parse(clock.deadline) - now.getTime(),
+      );
+      clock.deadline = null;
+      return true;
+    }
+    if (!paused && !clock.deadline && clock.remainingMs > 0) {
+      clock.deadline = new Date(
+        now.getTime() + clock.remainingMs,
+      ).toISOString();
+      return true;
+    }
+    return false;
+  }
   submit(answers: string[], now: Date): ChallengeResult {
     this.assertOpen(now);
     if (this.data.attempts?.length)
@@ -205,6 +231,12 @@ export class Challenge {
       throw new ConflictError('Challenge is already submitted.');
     if (now > this.data.expiresAt)
       throw new ConflictError('Challenge expired.');
+    const clock = this.data.payload.rushClock;
+    if (
+      clock &&
+      (!clock.deadline || now.getTime() >= Date.parse(clock.deadline))
+    )
+      throw new ConflictError('The timed round is paused or has expired.');
   }
 
   private grade(index: number, answer: string) {

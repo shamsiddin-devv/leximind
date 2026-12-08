@@ -1,6 +1,7 @@
 import {
   ValidateIf,
   IsBoolean,
+  IsISO8601,
   IsInt,
   Min,
   Max,
@@ -143,4 +144,13 @@ export class SubmitAnswersDto {
 export class SubmitAttemptDto {
   @IsInt() @Min(0) @Max(29) index!: number;
   @IsString() @MaxLength(255) answer!: string;
+}
+
+export class GameTimerDto {
+  @IsBoolean()
+  paused!: boolean;
+
+  @ValidateIf((dto: GameTimerDto) => dto.paused)
+  @IsISO8601({ strict: true })
+  expectedDeadline?: string;
 }

@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Layers3, Sparkles, Target } from 'lucide-react';
 import { Link, routes, useRoute } from '../../app/router';
 import { Notice, Speak } from '../../shared/components/UI';
+import { readCheckpoint, writeCheckpoint } from '../../shared/services/checkpoints';
 import { course, lessons, type Sentence, type CourseLesson } from './course';
 import { CourseNavigation, CourseOverview } from './CourseOverview';
 import { LessonPractice } from './LessonPractice';
@@ -30,8 +31,9 @@ function Examples({ examples, lessonId, stage }: { examples: readonly Sentence[]
   </li>)}</ul>;
 }
 
-function LessonView({ lesson, progress, stage, complete }: {
-  lesson: CourseLesson; progress: CourseProgress; stage: LessonStage; complete: (id: string, attemptId: string) => Promise<CourseCompletion>;
+function LessonView({ lesson, progress, stage, checkpointKey, complete }: {
+  lesson: CourseLesson; progress: CourseProgress; stage: LessonStage; checkpointKey: string;
+  complete: (id: string, attemptId: string) => Promise<CourseCompletion>;
 }) {
   const copy = useCourseCopy();
   const id = useId();
@@ -40,7 +42,9 @@ function LessonView({ lesson, progress, stage, complete }: {
   const next = lessonStages[stageIndex + 1];
   const previousStage = useRef(stage);
   const activePanel = useRef<HTMLDivElement>(null);
-  const attemptId = useRef<string>(null);
+  const [savedAttemptId] = useState(() => readCheckpoint<string>(checkpointKey + '.attempt'));
+  const attemptId = useRef(savedAttemptId);
+  const completionRequest = useRef(false);
   const [result, setResult] = useState<CourseCompletion>();
   const [saving, setSaving] = useState(false);
   const finished = result && 'progress' in result ? result.progress : undefined;
@@ -56,15 +60,27 @@ function LessonView({ lesson, progress, stage, complete }: {
     activePanel.current?.focus();
   }, [stage]);
 
+  useLayoutEffect(() => {
+    if (!finished) writeCheckpoint(checkpointKey, stage);
+  }, [checkpointKey, finished, stage]);
+
   async function finish() {
-    if (saving) return;
+    if (completionRequest.current || finished) return;
+    completionRequest.current = true;
     setSaving(true);
     setResult(undefined);
-    attemptId.current ??= crypto.randomUUID();
-    const outcome = await complete(lesson.id, attemptId.current);
+    const idempotencyKey = attemptId.current ??= crypto.randomUUID();
+    writeCheckpoint(checkpointKey + '.attempt', idempotencyKey);
+    const outcome = await complete(lesson.id, idempotencyKey);
+    completionRequest.current = false;
     setSaving(false);
     setResult(outcome);
-    if ('progress' in outcome) requestAnimationFrame(() => document.getElementById(id + '-finished')?.focus());
+    if ('progress' in outcome) {
+      writeCheckpoint(checkpointKey);
+      writeCheckpoint(checkpointKey + '.attempt');
+      writeCheckpoint(checkpointKey + '.practice');
+      requestAnimationFrame(() => document.getElementById(id + '-finished')?.focus());
+    }
   }
 
   return <>
@@ -134,7 +150,7 @@ function LessonView({ lesson, progress, stage, complete }: {
           <Examples examples={lesson.examples} lessonId={lesson.id} stage={stage} />
         </section>}
         <div hidden={stage !== 'practice'}>
-          <LessonPractice lesson={lesson} backHref={pathLinks.lesson(lesson.id, 'word-analysis')}
+          <LessonPractice lesson={lesson} checkpointKey={checkpointKey + '.practice'} backHref={pathLinks.lesson(lesson.id, 'word-analysis')}
             onComplete={() => void finish()} saving={saving} error={result && 'error' in result ? result.error : undefined} />
         </div>
         {next && <footer className="course-step-actions">
@@ -150,7 +166,9 @@ function LessonView({ lesson, progress, stage, complete }: {
   </>;
 }
 
-export function LearningPathPage({ path, course: state, streak }: { path: string; course: ReturnType<typeof useCourseProgress>; streak?: number }) {
+export function LearningPathPage({ path, userId, course: state, streak }: {
+  path: string; userId: string; course: ReturnType<typeof useCourseProgress>; streak?: number;
+}) {
   const copy = useCourseCopy();
   const { searchParams } = useRoute();
   const [, section, id, ...extra] = path.slice(pathLinks.root.length).split('/');
@@ -166,8 +184,10 @@ export function LearningPathPage({ path, course: state, streak }: { path: string
   else if (!lesson) content = <CourseOverview key={section ?? 'overview'} progress={progress} listing={section === 'lessons'} streak={streak} />;
   else if (courseState(progress.startLevel, progress.completed).isOpen(lesson)) {
     const replay = progress.completed.includes(lesson.id) && searchParams.get('practice') === '1';
-    const stage = readLessonStage(searchParams.get('step'), replay ? 'practice' : 'intro');
-    content = <LessonView key={lesson.id} lesson={lesson} progress={progress} stage={stage} complete={complete} />;
+    const checkpointKey = `leximind.lesson.v1.${userId}.${lesson.id}`;
+    const savedStage = readLessonStage(readCheckpoint<string>(checkpointKey) ?? null);
+    const stage = readLessonStage(searchParams.get('step'), replay ? 'practice' : savedStage);
+    content = <LessonView key={lesson.id} lesson={lesson} progress={progress} stage={stage} checkpointKey={checkpointKey} complete={complete} />;
   } else content = <><CourseNavigation active="lessons" /><h1>{copy.locked}</h1><p>{copy.lockedHint}</p></>;
 
   return <div className="container screen inner-screen course-workspace learning-path">

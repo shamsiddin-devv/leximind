@@ -1117,6 +1117,30 @@ test('complete API and database lifecycle', async (t) => {
       );
     },
   );
+  await t.test('pauses and resumes a timed game without resetting its clock or progress', async () => {
+    await pool.query('DELETE FROM rate_limits');
+    const start = (await api.post('/api/games').set(auth()).send({ gameType: 'word_rush' }).expect(201)).body;
+    const endpoint = '/api/games/' + start.id;
+    assert.ok(Date.parse(start.resumeUntil) > Date.now() + 6 * 24 * 60 * 60 * 1000);
+    await api.post(endpoint + '/attempts').set(auth()).send({ index: 0, answer: '' }).expect(200);
+
+    const pause = { paused: true, expectedDeadline: start.rushClock.deadline };
+    await api.patch(endpoint + '/timer').set(other()).send(pause).expect(404);
+    const paused = (await api.patch(endpoint + '/timer').set(auth()).send(pause).expect(200)).body;
+    assert.equal(paused.rushClock.deadline, null);
+    assert.ok(paused.rushClock.remainingMs > 0 && paused.rushClock.remainingMs < 60_000);
+    assert.equal(paused.nextIndex, 1);
+    await api.post(endpoint + '/attempts').set(auth()).send({ index: 1, answer: '' }).expect(409);
+
+    const resumed = (await api.patch(endpoint + '/timer').set(auth()).send({ paused: false }).expect(200)).body;
+    assert.equal(resumed.rushClock.remainingMs, paused.rushClock.remainingMs);
+    assert.ok(Date.parse(resumed.rushClock.deadline) > Date.now());
+    assert.equal(resumed.nextIndex, 1);
+    await api.post(endpoint + '/attempts').set(auth()).send({ index: 1, answer: '' }).expect(200);
+    const reloaded = (await api.get(endpoint).set(auth()).expect(200)).body;
+    assert.equal(reloaded.nextIndex, 2);
+    assert.equal(reloaded.answers, undefined);
+  });
   await t.test('expired challenge cannot produce a score', async () => {
     const c = (
       await api
@@ -2656,7 +2680,7 @@ test('complete API and database lifecycle', async (t) => {
       const missing = operations.filter(
         (operation) => !successfulRoutes.has(operation),
       );
-      assert.equal(operations.length, 106);
+      assert.equal(operations.length, 107);
       assert.deepEqual(missing, []);
     },
   );

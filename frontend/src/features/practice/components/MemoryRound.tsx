@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { ArrowLeft, ArrowRight, Delete, Eye, Play, Timer } from 'lucide-react';
 import type { activities } from '../activities';
 import { Notice } from '../../../shared/components/UI';
+import { readCheckpoint, useCheckpoint } from '../../../shared/services/checkpoints';
 import './MemoryGames.css';
 
 export type MemoryActivity = Extract<(typeof activities)[number], { category: 'memory' }>;
@@ -17,16 +18,27 @@ type Props = {
   stimulus: string[];
   gridSize?: number;
   previewMs: number;
+  checkpointKey?: string;
   busy: boolean;
   error: string;
   onClose: () => void;
   onSubmit: (answers: string[]) => void;
 };
 
-export function MemoryRound({ activity, stimulus, gridSize, previewMs, busy, error, onClose, onSubmit }: Props) {
-  const [phase, setPhase] = useState<'ready' | 'preview' | 'recall'>('ready');
-  const [selected, setSelected] = useState<string[]>([]);
-  const [words, setWords] = useState('');
+type MemoryDraft = {
+  phase: 'ready' | 'preview' | 'recall';
+  selected: string[];
+  words: string;
+  previewUntil: number;
+};
+
+export function MemoryRound({ activity, stimulus, gridSize, previewMs, checkpointKey, busy, error, onClose, onSubmit }: Props) {
+  const [{ phase, selected, words, previewUntil }, updateDraft] = useCheckpoint<MemoryDraft>(checkpointKey, () => {
+    const draft = readCheckpoint<MemoryDraft>(checkpointKey);
+    if (!draft) return { phase: 'ready', selected: [], words: '', previewUntil: 0 };
+    return draft.phase === 'preview' && draft.previewUntil <= Date.now() ? { ...draft, phase: 'recall' } : draft;
+  });
+  const [previewRemaining, setPreviewRemaining] = useState(() => Math.max(0, previewUntil - Date.now()));
   const heading = useRef<HTMLHeadingElement>(null);
   const wordInput = useRef<HTMLTextAreaElement>(null);
   const length = stimulus.length;
@@ -40,20 +52,20 @@ export function MemoryRound({ activity, stimulus, gridSize, previewMs, busy, err
     if (phase === 'recall' && isWords) wordInput.current?.focus({ preventScroll: true });
     else heading.current?.focus({ preventScroll: true });
     if (phase !== 'preview') return;
-    const timer = window.setTimeout(() => setPhase('recall'), previewMs);
+    const timer = window.setTimeout(() => updateDraft((current) => ({ ...current, phase: 'recall' })), Math.max(0, previewUntil - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [phase, isWords, previewMs]);
+  }, [phase, isWords, previewUntil, updateDraft]);
 
   function choose(value: string) {
     if (busy) return;
-    setSelected((current) => {
-      if (!isDigits && current.includes(value)) return current.filter((item) => item !== value);
-      return current.length < length ? [...current, value] : current;
+    updateDraft((current) => {
+      if (!isDigits && current.selected.includes(value)) return { ...current, selected: current.selected.filter((item) => item !== value) };
+      return current.selected.length < length ? { ...current, selected: [...current.selected, value] } : current;
     });
   }
 
   function erase() {
-    if (!busy) setSelected((current) => current.slice(0, -1));
+    if (!busy) updateDraft((current) => ({ ...current, selected: current.selected.slice(0, -1) }));
   }
 
   function handleKey(event: KeyboardEvent<HTMLFormElement>) {
@@ -91,12 +103,15 @@ export function MemoryRound({ activity, stimulus, gridSize, previewMs, busy, err
       </header>
       {phase === 'ready' && <div className="memory-ready">
         <p><Timer size={18} aria-hidden="true" /> Ko‘rish uchun {previewMs / 1000} soniya <span aria-hidden="true">·</span> {length} ta {isWords ? 'so‘z' : isDigits ? 'raqam' : 'katak'}</p>
-        <button type="button" className="button primary" onClick={() => setPhase('preview')}><Play size={16} aria-hidden="true" /> Boshlash</button>
+        <button type="button" className="button primary" onClick={() => {
+          setPreviewRemaining(previewMs);
+          updateDraft((current) => ({ ...current, phase: 'preview', previewUntil: Date.now() + previewMs }));
+        }}><Play size={16} aria-hidden="true" /> Boshlash</button>
       </div>}
       {phase !== 'ready' && <div className="memory-stage" key={phase}>
         {previewing && <div className="memory-preview-time">
           <span><Eye size={16} aria-hidden="true" /> {previewMs / 1000} soniya</span>
-          <span className="memory-time-track" aria-hidden="true" style={{ '--preview-time': previewMs + 'ms' } as CSSProperties}><span /></span>
+          <span className="memory-time-track" aria-hidden="true" style={{ '--preview-time': previewRemaining + 'ms' } as CSSProperties}><span /></span>
         </div>}
         {gridSize ? <div className="memory-board" role="group" aria-label="Xotira kataklari" style={{ '--memory-grid-size': gridSize } as CSSProperties}>
           {Array.from({ length: gridSize ** 2 }, (_, index) => {
@@ -122,7 +137,8 @@ export function MemoryRound({ activity, stimulus, gridSize, previewMs, busy, err
           </div>
         </> : <label className="memory-word-answer">Javobingiz
           <textarea ref={wordInput} aria-describedby="memory-instruction" autoComplete="off" spellCheck={false}
-            rows={3} maxLength={255} value={words} onChange={(event) => setWords(event.target.value)} disabled={busy} />
+            rows={3} maxLength={255} value={words}
+            onChange={(event) => updateDraft((current) => ({ ...current, words: event.currentTarget.value }))} disabled={busy} />
         </label>}
       </div>}
       {phase === 'recall' && <footer className="memory-round-actions">

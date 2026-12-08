@@ -18,7 +18,7 @@ export function readLessonStage(value: string | null, fallback: LessonStage = 'i
 }
 export const pathLinks = {
   root, lab, lessons: root + '/lessons',
-  lesson: (id: string, stage: LessonStage = 'intro') => root + '/lesson/' + id + (stage === 'intro' ? '' : '?step=' + stage),
+  lesson: (id: string, stage?: LessonStage) => root + '/lesson/' + id + (stage ? '?step=' + stage : ''),
   word: (id: string, lessonId?: string, stage: LessonStage = 'intro') => {
     const params = lessonId ? '?' + new URLSearchParams({ lesson: lessonId, step: stage }) : '';
     return lab + '/' + id + params;

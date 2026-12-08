@@ -26,6 +26,10 @@ import {
   notebookKinds,
   type NotebookCategory,
 } from '../../domain/entities/MistakesNotebook';
+
+const resumeWindowMs = 7 * 24 * 60 * 60 * 1000;
+const rushDurationMs = 60_000;
+
 export class ChallengeUseCases {
   constructor(
     private readonly repo: IChallengeRepository,
@@ -37,12 +41,19 @@ export class ChallengeUseCases {
       await this.repo.vocabulary(kind, userId, filter),
       this.random,
     );
+    const now = Date.now();
+    if (kind === 'word_rush') {
+      payload.rushClock = {
+        remainingMs: rushDurationMs,
+        deadline: new Date(now + rushDurationMs).toISOString(),
+      };
+    }
     const c = await this.repo.create(
       userId,
       kind,
       payload,
       answers,
-      new Date(Date.now() + (kind === 'word_rush' ? 60000 : 600000)),
+      new Date(now + (kind === 'assessment' ? 600_000 : resumeWindowMs)),
     );
     return this.roundView(c);
   }
@@ -65,13 +76,40 @@ export class ChallengeUseCases {
       const data = await tx.get(id, userId);
       if (!data || data.kind === 'assessment')
         throw new NotFoundError('Game not found.');
-      return {
-        ...this.roundView(data),
-        nextIndex: data.completedAt ? null : (data.attempts?.length ?? 0),
-        attempts: data.attempts ?? [],
-        result: data.result,
-      };
+      return this.gameView(data);
     });
+  }
+
+  gameTimer(
+    userId: string,
+    id: string,
+    paused: boolean,
+    expectedDeadline?: string,
+  ) {
+    return this.repo.transaction(async (tx) => {
+      const data = await tx.get(id, userId);
+      if (!data?.payload.rushClock || data.kind !== 'word_rush')
+        throw new NotFoundError('Timed game not found.');
+      if (
+        new Challenge(data).changeRushClock(
+          paused,
+          expectedDeadline,
+          new Date(),
+        )
+      ) {
+        await tx.saveRushClock(data);
+      }
+      return this.gameView(data);
+    });
+  }
+
+  private gameView(game: ChallengeData) {
+    return {
+      ...this.roundView(game),
+      nextIndex: game.completedAt ? null : (game.attempts?.length ?? 0),
+      attempts: game.attempts ?? [],
+      result: game.result,
+    };
   }
 
   private roundView(c: ChallengeData) {
@@ -85,7 +123,10 @@ export class ChallengeUseCases {
         previewMs: c.payload.previewMs,
         promotion: c.payload.promotion,
       },
-      expiresAt: c.expiresAt,
+      expiresAt: c.payload.rushClock?.deadline ?? c.expiresAt,
+      ...(c.payload.rushClock
+        ? { rushClock: c.payload.rushClock, resumeUntil: c.expiresAt }
+        : {}),
     };
   }
   submit(userId: string, id: string, answers: string[], assessment: boolean) {

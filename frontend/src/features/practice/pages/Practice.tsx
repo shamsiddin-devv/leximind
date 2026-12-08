@@ -6,21 +6,29 @@ import { activities } from '../activities';
 import { Notice, Speak } from '../../../shared/components/UI';
 import { playFeedbackAudio, repeatedWrongAnswerSound } from '../feedbackAudio';
 import { MemoryRound } from '../components/MemoryRound';
+import { readCheckpoint, useCheckpoint } from '../../../shared/services/checkpoints';
+import { gameDraftKey, memoryDraftKey } from '../gameCheckpoints';
 
 export type ActiveRound = Round & { demoAnswers?: string[] };
 
-export function Practice({ round, token, onDone, onClose, soundEnabled, autoplayPronunciation = false }: {
-  round: ActiveRound; token?: string; onDone: (result: Result) => void; onClose: () => void; soundEnabled: boolean; autoplayPronunciation?: boolean;
+type GameDraft = { index: number; answer: string; tokens: number[]; feedback?: Attempt };
+
+export function Practice({ round, token, userId, onDone, onClose, soundEnabled, autoplayPronunciation = false }: {
+  round: ActiveRound; token?: string; userId?: string; onDone: (result: Result) => void; onClose: () => void; soundEnabled: boolean; autoplayPronunciation?: boolean;
 }) {
-  const [index, setIndex] = useState(0);
-  const [answer, setAnswer] = useState('');
-  const [tokens, setTokens] = useState<number[]>([]);
+  const draftKey = userId ? gameDraftKey(userId, round.id) : undefined;
+  const [{ index, answer, tokens, feedback }, updateDraft] = useCheckpoint<GameDraft>(draftKey, () => {
+    const saved = readCheckpoint<GameDraft>(draftKey);
+    const nextIndex = round.nextIndex ?? 0;
+    if (saved && !round.result && (saved.feedback ? saved.index + 1 === nextIndex : saved.index === nextIndex)) return saved;
+    return { index: nextIndex, answer: '', tokens: [] };
+  });
   const [assessmentAnswers, setAssessmentAnswers] = useState<string[]>([]);
-  const [feedback, setFeedback] = useState<Attempt>();
-  const [result, setResult] = useState<Result>();
+  const [result, setResult] = useState<Result | undefined>(() => round.result ?? undefined);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [seconds, setSeconds] = useState(60);
+  const [seconds, setSeconds] = useState(() => round.expiresAt
+    ? Math.max(0, Math.ceil((Date.parse(round.expiresAt) - Date.now()) / 1000)) : 60);
   const stopSound = useRef<(() => void) | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
@@ -37,6 +45,15 @@ export function Practice({ round, token, onDone, onClose, soundEnabled, autoplay
     ? tokens.map((tokenIndex) => question.options[tokenIndex]).join(' ')
     : answer;
   const practiceSteps = Math.max(1, length);
+
+  function setAnswer(value: string) { updateDraft((current) => ({ ...current, answer: value })); }
+  function setFeedback(value: Attempt) { updateDraft((current) => ({ ...current, feedback: value })); }
+  function setTokens(change: (previous: number[]) => number[]) {
+    updateDraft((current) => ({ ...current, tokens: change(current.tokens) }));
+  }
+  function nextQuestion() {
+    updateDraft((current) => ({ index: current.index + 1, answer: '', tokens: [] }));
+  }
 
   useEffect(() => () => { request.current?.abort(); stopSound.current?.(); }, []);
   useEffect(() => { if (!soundEnabled) { stopSound.current?.(); stopSound.current = null; } }, [soundEnabled]);
@@ -69,7 +86,7 @@ export function Practice({ round, token, onDone, onClose, soundEnabled, autoplay
     if (round.demoAnswers) setAssessmentAnswers((current) => [...current, feedback?.feedback.correct ? '1' : '0']);
     stopSound.current?.();
     stopSound.current = null;
-    setIndex((n) => n + 1); setFeedback(undefined); setAnswer(''); setTokens([]);
+    nextQuestion();
   }
   async function submit(value: string, memoryAnswers?: string[]) {
     if (request.current || busy || feedback || expired) return;
@@ -88,7 +105,7 @@ export function Practice({ round, token, onDone, onClose, soundEnabled, autoplay
           ? Array.from({ length }, (_, position) => memoryAnswers[position] ?? '')
           : [...assessmentAnswers, value];
         if (!memoryAnswers && answers.length < length) {
-          setAssessmentAnswers(answers); setIndex(index + 1); setAnswer('');
+          setAssessmentAnswers(answers); nextQuestion();
           return;
         }
         const data = await api<Result & { sound?: { url: string } }>(`/${isAssessment ? 'assessments' : 'games'}/${round.id}/submit`, {
@@ -118,6 +135,7 @@ export function Practice({ round, token, onDone, onClose, soundEnabled, autoplay
 
   if (stimulus && activity?.category === 'memory') return <MemoryRound
     activity={activity} stimulus={stimulus} gridSize={round.payload.gridSize} previewMs={round.payload.previewMs ?? 5000}
+    checkpointKey={userId ? memoryDraftKey(userId, round.id) : undefined}
     busy={busy} error={error} onClose={onClose} onSubmit={(answers) => void submit('', answers)} />;
 
   return <div className="container screen practice-screen">

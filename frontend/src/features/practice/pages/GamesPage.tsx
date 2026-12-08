@@ -1,8 +1,8 @@
-import { ArrowRight, BookOpen, Brain, Gamepad2, Languages, Map } from 'lucide-react';
+import { ArrowRight, Brain, Gamepad2, Languages, Map } from 'lucide-react';
 import { useInterfaceLanguage } from '../../../app/language';
-import { gamesCopy, gameTranslations } from '../gamesCopy';
+import { gamesCopy, gameTranslations, resumeGameLabel } from '../gamesCopy';
 import { Link, routes } from '../../../app/router';
-import type { Activity, GameScore } from '../../../shared/types/api';
+import type { Activity, GameKind, GameScore } from '../../../shared/types/api';
 import { activities } from '../activities';
 import { ActivityTile } from '../components/ActivityTile';
 import type { MemoryActivity } from '../components/MemoryRound';
@@ -11,10 +11,11 @@ import '../components/MemoryGames.css';
 const gameGroups = [
   { id: 'vocabulary', icon: Languages, color: 'blue' },
   { id: 'memory', icon: Brain, color: 'violet' },
-  { id: 'assessment', icon: BookOpen, color: 'amber' },
 ] as const;
 
-export function GamesPage({ busy, scores, courseReviewId, onActivity }: { busy: boolean; scores: GameScore[]; courseReviewId?: string; onActivity: (kind: Activity) => void }) {
+export function GamesPage({ busy, scores, courseReviewId, canResume, onActivity }: {
+  busy: boolean; scores: GameScore[]; courseReviewId?: string; canResume: (kind: GameKind) => boolean; onActivity: (kind: Activity) => void;
+}) {
   const language = useInterfaceLanguage();
   const copy = gamesCopy[language];
   const translated = gameTranslations[language];
@@ -36,10 +37,12 @@ export function GamesPage({ busy, scores, courseReviewId, onActivity }: { busy: 
         </header>
         <div className={'activity-grid all-games group-' + id}>
           {activities.filter((activity) => activity.category === id).map((activity) => {
+            if (activity.id === 'assessment') return null;
             const [title, detail] = translated[activity.id] ?? [activity.title, activity.detail];
+            const action = canResume(activity.id) ? resumeGameLabel[language] : copy.start;
             return activity.category === 'memory'
-              ? <MemoryTile activity={{ ...activity, title, detail }} action={copy.start} onSelect={onActivity} disabled={busy} key={activity.id} />
-              : <ActivityTile key={activity.id} activity={{ ...activity, title, detail }} action={copy.start} onSelect={onActivity} />;
+              ? <MemoryTile activity={{ ...activity, title, detail }} action={action} onSelect={onActivity} disabled={busy} key={activity.id} />
+              : <ActivityTile key={activity.id} activity={{ ...activity, title, detail }} action={action} onSelect={onActivity} disabled={busy} />;
           })}
         </div>
       </section>)}

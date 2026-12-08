@@ -1,9 +1,10 @@
 import { useInterfaceLanguage } from '../../app/language';
 import { exerciseCopy } from './exerciseCopy';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { ArrowLeft, ArrowRight, Check, Headphones, ListOrdered, RotateCcw, SpellCheck } from 'lucide-react';
 import { Link } from '../../app/router';
 import { Notice, Speak } from '../../shared/components/UI';
+import { readCheckpoint, useCheckpoint } from '../../shared/services/checkpoints';
 import type { CourseLesson } from './course';
 
 const icons = [SpellCheck, ListOrdered, Headphones];
@@ -18,20 +19,28 @@ function shuffleIndices(length: number) {
   return indices;
 }
 
-export function LessonPractice({ lesson, backHref, onComplete, saving, error }: { lesson: CourseLesson; backHref: string; onComplete: () => void; saving: boolean; error?: string }) {
+type LessonDraft = {
+  revision: string; step: number; choice?: number; feedback?: 'correct' | 'retry';
+  picked: number[]; showTranscript: boolean; order: number[]; translations: number[];
+};
+
+export function LessonPractice({ lesson, checkpointKey, backHref, onComplete, saving, error }: {
+  lesson: CourseLesson; checkpointKey: string; backHref: string; onComplete: () => void; saving: boolean; error?: string;
+}) {
   const language = useInterfaceLanguage();
   const copy = exerciseCopy[language];
   const { steps } = copy;
-  const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<number>();
-  const [feedback, setFeedback] = useState<'correct' | 'retry'>();
-  const [picked, setPicked] = useState<number[]>([]);
-  const [showTranscript, setShowTranscript] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const sentence = lesson.examples[0][0];
   const parts = sentence.split(/\s+/);
-  const [order] = useState(() => shuffleIndices(parts.length));
-  const [translations] = useState(() => shuffleIndices(lesson.examples.length));
+  const [{ step, choice, feedback, picked, showTranscript, order, translations }, updateDraft] = useCheckpoint<LessonDraft>(checkpointKey, () => {
+    const revision = JSON.stringify([lesson.question, lesson.examples]);
+    const saved = readCheckpoint<LessonDraft>(checkpointKey);
+    return saved?.revision === revision ? saved : {
+      revision, step: 0, picked: [], showTranscript: false,
+      order: shuffleIndices(parts.length), translations: shuffleIndices(lesson.examples.length),
+    };
+  });
   const Icon = icons[step];
   const options = step === 0 ? [...lesson.question.options] : translations.map((index) => lesson.examples[index][1]);
   const target = step === 0 ? lesson.question.answer : translations.indexOf(1);
@@ -43,20 +52,17 @@ export function LessonPractice({ lesson, backHref, onComplete, saving, error }: 
     const correct = step === 1
       ? picked.every((index, position) => parts[index].toLowerCase() === parts[position].toLowerCase())
       : choice === target;
-    setFeedback(correct ? 'correct' : 'retry');
+    updateDraft((draft) => ({ ...draft, feedback: correct ? 'correct' : 'retry' }));
   }
 
   function advance() {
     if (step === steps.length - 1) { onComplete(); return; }
-    setStep(step + 1);
-    setChoice(undefined);
-    setFeedback(undefined);
+    updateDraft((draft) => ({ ...draft, step: step + 1, choice: undefined, feedback: undefined }));
     requestAnimationFrame(() => heading.current?.focus());
   }
 
   function chooseTile(index: number, spent: boolean) {
-    setPicked((previous) => spent ? previous.filter((item) => item !== index) : [...previous, index]);
-    setFeedback(undefined);
+    updateDraft((draft) => ({ ...draft, feedback: undefined, picked: spent ? draft.picked.filter((item) => item !== index) : [...draft.picked, index] }));
   }
 
   return <section className="course-panel analysis-section path-practice" aria-labelledby="path-exercise-heading">
@@ -72,19 +78,19 @@ export function LessonPractice({ lesson, backHref, onComplete, saving, error }: 
       </div>
       <div className="path-tiles" role="group" aria-label={copy.words}>{order.map((index) =>
         <button type="button" key={index} disabled={picked.includes(index) || feedback === 'correct'} onClick={() => chooseTile(index, false)} lang="en">{parts[index]}</button>)}</div>
-      <button type="button" className="button quiet" onClick={() => { setPicked([]); setFeedback(undefined); }}
+      <button type="button" className="button quiet" onClick={() => updateDraft((draft) => ({ ...draft, picked: [], feedback: undefined }))}
         disabled={!picked.length || feedback === 'correct'}><RotateCcw size={15} aria-hidden="true" /> {copy.restart}</button>
     </div>}
     {step === 2 && <div className="path-listen">
       <Speak text={lesson.examples[1][0]} label={copy.listen} />
-      <button type="button" className="button quiet" aria-expanded={showTranscript} onClick={() => setShowTranscript(!showTranscript)}>
+      <button type="button" className="button quiet" aria-expanded={showTranscript} onClick={() => updateDraft((draft) => ({ ...draft, showTranscript: !draft.showTranscript }))}>
         {showTranscript ? copy.hide : copy.show}
       </button>
       {showTranscript && <p lang="en">{lesson.examples[1][0]}</p>}
     </div>}
     {step !== 1 && <div className="path-options" role="group" aria-label={copy.options}>
       {options.map((option, index) => <button type="button" key={index} aria-pressed={choice === index} lang={step === 0 ? 'en' : 'uz'}
-        disabled={feedback === 'correct'} onClick={() => { setChoice(index); setFeedback(undefined); }}>{option}</button>)}
+        disabled={feedback === 'correct'} onClick={() => updateDraft((draft) => ({ ...draft, choice: index, feedback: undefined }))}>{option}</button>)}
     </div>}
     <div className="path-feedback" role="status" data-result={feedback}>
       {feedback === 'correct' && <><Check size={17} aria-hidden="true" /><span>{explanation}</span></>}

@@ -1,6 +1,8 @@
 import type { InterfaceLanguage } from '../../app/language';
 import type { Activity } from '../../shared/types/api';
 
+export const resumeGameLabel = { uz: 'Davom ettirish', en: 'Resume', ru: 'Продолжить' };
+
 const uz = {
   title: 'Games', description: 'So‘z boyligingizni kengaytiring yoki xotirangizni sinab ko‘ring.',
   sections: 'O‘yin bo‘limlari', practiceLesson: 'O‘tilgan darsni mashq qilish', path: 'Learning Path',

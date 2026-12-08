@@ -104,6 +104,10 @@ export type Question = {
 };
 export type Round = {
   id: string; kind: Activity; expiresAt?: string;
+  resumeUntil?: string;
+  rushClock?: { remainingMs: number; deadline: string | null };
+  nextIndex?: number | null;
+  result?: Result | null;
   payload: { questions?: Question[]; stimulus?: string[]; gridSize?: number; previewMs?: number };
 };
 export type Result = { correctCount: number; totalQuestion: number; score: number; resultingLevel?: Level };
