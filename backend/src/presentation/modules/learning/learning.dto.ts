@@ -15,7 +15,6 @@ import {
 } from 'class-validator';
 import { type GameKind, gameKinds } from '../../../domain/entities/Challenge';
 import { IReviewRating } from '../../../domain/services/IReviewRatingService';
-import { CEFR_LEVELS, type CefrLevel } from '../../../domain/entities/Word';
 import type { SessionData } from '../../../domain/entities/LearningSession';
 import {
   leaderboardPeriods,
@@ -89,10 +88,6 @@ export class ProfileDto {
   @Min(5)
   @Max(180)
   dailyStudyMinutes?: number;
-
-  @ValidateIf((_object: unknown, value: unknown) => value != null)
-  @IsIn(CEFR_LEVELS)
-  studyLevel?: CefrLevel | null;
 
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsIn(reviewModes)

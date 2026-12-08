@@ -1,3 +1,5 @@
+import { useInterfaceLanguage } from '../../../app/language';
+import { authCopy } from '../authCopy';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Mail } from 'lucide-react';
 import { Link, navigate, routes } from '../../../app/router';
@@ -12,16 +14,10 @@ import './AuthWelcome.css';
 
 export type AccountLink = { action: 'verify_email' | 'reset_password'; token: string };
 type Mode = 'login' | 'recover' | 'reset' | 'verify';
-const copy = {
-  login: { title: 'Xush kelibsiz', description: 'Davom etish uchun hisobingizga kiring.', action: 'Kirish' },
-  recover: { title: 'Parolni tiklash', description: 'Tiklash kodini olish uchun email manzilingizni kiriting.', action: 'Kod yuborish' },
-  reset: { title: 'Yangi parol o‘rnating', description: 'LexiMind akkauntingiz uchun yangi parol kiriting.', action: 'Parolni saqlash' },
-  verify: { title: 'Emailni tasdiqlash', description: 'Email manzilingizni tasdiqlash uchun quyidagi tugmani bosing.', action: 'Emailni tasdiqlash' },
-};
-
 export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
   mode: Mode; link?: AccountLink; signedIn?: boolean; onLogin: (session: SessionToken) => void; onConfirmed: (action: AccountLink['action']) => void;
 }) {
+  const copy = authCopy[useInterfaceLanguage()];
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -34,10 +30,10 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
   const needsEmail = mode === 'login' || (mode === 'recover' && !enteringCode);
   const needsPassword = mode === 'login' || mode === 'reset' || enteringCode;
   const newPassword = mode === 'reset' || enteringCode;
-  const content = enteringCode ? { ...copy.reset, description: 'Emaildagi kodni va yangi parolingizni kiriting.' } : copy[mode];
+  const content = enteringCode ? { ...copy.reset, description: copy.resetWithCode } : copy[mode];
   const returnToVerification = mode === 'verify' && signedIn;
   const returnLink = returnToVerification ? routes.settingsVerifyEmail : routes.login;
-  const returnLabel = returnToVerification ? 'Tasdiqlash sahifasiga' : 'Kirish sahifasiga';
+  const returnLabel = returnToVerification ? copy.verifyPage : copy.loginPage;
 
   useEffect(() => () => { active.current?.abort(); }, []);
 
@@ -45,7 +41,7 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
     await api('/auth/password-reset/request', { method: 'POST', signal, body: { email } });
     setRecoveryEmail(email);
     codeCooldown.markSent();
-    setMessage('Agar bu email ro‘yxatdan o‘tgan bo‘lsa, kod yuboriladi. Spam papkasini ham tekshiring.');
+    setMessage(copy.recoverySent);
   }
 
   async function resendCode() {
@@ -56,7 +52,7 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
     try {
       await requestRecoveryCode(recoveryEmail, request.signal);
     } catch (failure) {
-      if (!request.signal.aborted) setError(explain(failure, { 429: 'So‘rovlar ko‘payib ketdi. Birozdan keyin qayta urinib ko‘ring.' }));
+      if (!request.signal.aborted) setError(explain(failure, { 429: copy.rateLimit }));
     } finally {
       if (!request.signal.aborted) { active.current = null; setBusy(false); }
     }
@@ -69,11 +65,11 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
     const email = String(fields.get('email') ?? '').trim();
     const password = String(fields.get('password') ?? '');
     if (newPassword && Array.from(password).length < minimumPasswordLength) {
-      setError('Parol kamida ' + minimumPasswordLength + ' belgidan iborat bo‘lishi kerak.');
+      setError(copy.passwordMin(minimumPasswordLength));
       return;
     }
     if (newPassword && new TextEncoder().encode(password).length > 72) {
-      setError('Parol 72 baytdan oshmasligi kerak. Qisqaroq parol kiriting.');
+      setError(copy.passwordTooLong);
       return;
     }
     const request = new AbortController();
@@ -86,7 +82,7 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
           await api('/auth/password-reset/confirm-code', {
             ...options, body: { email: recoveryEmail, code: fields.get('code'), password },
           });
-          setMessage('Parol yangilandi. Yangi parol bilan kiring.');
+          setMessage(copy.passwordChanged);
           setComplete(true);
           onConfirmed('reset_password');
         } else await requestRecoveryCode(email, request.signal);
@@ -95,7 +91,7 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
       if (link && (mode === 'reset' || mode === 'verify')) {
         const endpoint = mode === 'reset' ? 'password-reset' : 'email-verification';
         await api('/auth/' + endpoint + '/confirm', { ...options, body: { token: link.token, ...(mode === 'reset' ? { password } : {}) } });
-        setMessage(mode === 'reset' ? 'Parol yangilandi. Yangi parol bilan kiring.' : 'Email tasdiqlandi.');
+        setMessage(mode === 'reset' ? copy.passwordChanged : copy.emailVerified);
         setComplete(true);
         onConfirmed(link.action);
         return;
@@ -106,14 +102,14 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
       if (request.signal.aborted) return;
       if (link && failure instanceof ApiError && failure.status === 400) {
         setInvalidLink(true);
-        setError('Havola yaroqsiz, muddati tugagan yoki ishlatib bo‘lingan.');
+        setError(copy.badLink);
       } else {
         const errors: Record<number, string> = {
-          409: 'Havola eskirgan yoki ilgari ishlatilgan.',
+          409: copy.badLink,
         };
         if (mode === 'recover') {
-          errors[503] = 'Parolni tiklash uchun email xizmati hozircha ishlamayapti.';
-          if (enteringCode) errors[400] = 'Kod noto‘g‘ri, muddati tugagan yoki urinishlar chegarasiga yetilgan.';
+          errors[503] = copy.emailUnavailable;
+          if (enteringCode) errors[400] = copy.badCode;
         }
         setError(explain(failure, errors));
       }
@@ -125,9 +121,9 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
   function accountForm() {
     return <form className="welcome-login-form" aria-labelledby="welcome-login-title" onSubmit={(event) => void submit(event)}>
       {!complete && !invalidLink && (needsEmail || needsPassword) && <div className="welcome-login-fields">
-        {needsEmail && <div className="welcome-field"><label htmlFor="email">Email</label>
+        {needsEmail && <div className="welcome-field"><label htmlFor="email">{copy.email}</label>
           <div className="welcome-input-wrap"><Mail className="welcome-input-icon" size={16} aria-hidden="true" />
-            <input id="email" name="email" type="email" placeholder="siz@example.com" spellCheck={false}
+            <input id="email" name="email" type="email" placeholder={copy.emailExample} spellCheck={false}
               autoComplete={mode === 'login' ? 'username' : 'email'} required maxLength={255} enterKeyHint={needsPassword ? 'next' : 'send'} />
           </div>
         </div>}
@@ -136,24 +132,24 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
             <span>{recoveryEmail}</span>
             <button type="button" disabled={busy} onClick={() => {
               setRecoveryEmail(''); setMessage(''); setError(''); codeCooldown.clear();
-            }}>O‘zgartirish</button>
+            }}>{copy.updateEmail}</button>
           </div>
           <EmailCodeField id="recovery-code" />
         </>}
-        {needsPassword && <WelcomePasswordField id="password" name="password" label={mode === 'reset' || enteringCode ? 'Yangi parol' : 'Parol'}
-          placeholder={newPassword ? 'Kamida 8 belgi' : '••••••••'} newPassword={newPassword} hint={newPassword} icon />}
+        {needsPassword && <WelcomePasswordField id="password" name="password" label={mode === 'reset' || enteringCode ? copy.newPassword : copy.password}
+          placeholder={newPassword ? copy.passwordMin(minimumPasswordLength) : '••••••••'} newPassword={newPassword} hint={newPassword} icon />}
       </div>}
       {error && <Notice error>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
       {enteringCode && !complete && <div className="welcome-code-address">
-        <button type="button" disabled={busy || codeCooldown.coolingDown} onClick={() => void resendCode()}>Kodni qayta yuborish</button>
-        {codeCooldown.coolingDown && <span>1 daqiqadan keyin qayta so‘rashingiz mumkin.</span>}
+        <button type="button" disabled={busy || codeCooldown.coolingDown} onClick={() => void resendCode()}>{copy.resend}</button>
+        {codeCooldown.coolingDown && <span>{copy.resendWait}</span>}
       </div>}
       {invalidLink
         ? <AccountLinkActions action={link?.action} signedIn={signedIn} />
         : complete
         ? <Link className="welcome-button welcome-primary" href={returnLink}>{returnLabel} <ArrowRight size={16} /></Link>
-        : <button className="welcome-button welcome-primary" disabled={busy} type="submit">{busy ? 'Yuborilmoqda…' : content.action} <ArrowRight size={16} /></button>}
+        : <button className="welcome-button welcome-primary" disabled={busy} type="submit">{busy ? copy.sending : content.action} <ArrowRight size={16} /></button>}
     </form>;
   }
 
@@ -161,19 +157,21 @@ export function AuthPage({ mode, link, signedIn, onLogin, onConfirmed }: {
 }
 
 function AccountLinkActions({ action, signedIn }: { action?: AccountLink['action']; signedIn?: boolean }) {
+  const copy = authCopy[useInterfaceLanguage()];
   return <>
     {action !== 'verify_email' && <Link className="welcome-button welcome-primary" href={routes.recover}>
-      Yangi tiklash kodini so‘rash <ArrowRight size={16} aria-hidden="true" />
+      {copy.requestNewCode} <ArrowRight size={16} aria-hidden="true" />
     </Link>}
     {action !== 'reset_password' && <Link className={'welcome-button ' + (action === 'verify_email' ? 'welcome-primary' : 'welcome-login-register')}
       href={signedIn ? routes.settingsVerifyEmail : routes.login}>
-      {signedIn ? 'Emailni tasdiqlash' : 'Emailni tasdiqlash uchun kirish'} <ArrowRight size={16} aria-hidden="true" />
+      {signedIn ? copy.verify.action : copy.signInToVerify} <ArrowRight size={16} aria-hidden="true" />
     </Link>}
   </>;
 }
 
 export function MissingAccountLink({ signedIn }: { signedIn: boolean }) {
-  return <AuthLayout title="Havola to‘liq emas" description="Emaildagi havolani to‘liq oching yoki yangi kod so‘rang.">
+  const copy = authCopy[useInterfaceLanguage()];
+  return <AuthLayout title={copy.missingLink} description={copy.missingLinkHelp}>
     <div className="welcome-login-form"><AccountLinkActions signedIn={signedIn} /></div>
   </AuthLayout>;
 }

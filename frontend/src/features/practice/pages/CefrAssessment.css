@@ -1,0 +1,84 @@
+.cefr-assessment {
+  max-inline-size: 860px;
+  display: grid;
+  gap: 16px;
+}
+
+.cefr-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.cefr-back:hover { color: var(--ink); }
+.cefr-assessment .cefr-panel {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: clamp(16px, 4vw, 32px);
+}
+.cefr-panel h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); }
+.cefr-panel p { margin: 0; color: var(--muted); }
+.cefr-icon { color: var(--brand-ink); }
+.cefr-progress-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  width: 100%;
+}
+.cefr-panel progress { width: 100%; block-size: 8px; accent-color: var(--brand-fill); }
+.cefr-passage {
+  margin: 0;
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--brand-fill);
+  border-radius: 0 8px 8px 0;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.65;
+}
+.cefr-panel form { width: 100%; }
+.cefr-panel fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.cefr-panel legend { padding: 0; font-weight: 700; line-height: 1.5; }
+.cefr-options { display: grid; gap: 8px; margin-block-start: 12px; }
+.cefr-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.cefr-options label:has(input:checked) { border-color: var(--brand-fill); }
+.cefr-options input { flex: none; margin: 0; accent-color: var(--brand-fill); }
+.cefr-written-answer { display: grid; gap: 6px; margin-block-start: 12px; }
+.cefr-written-answer input {
+  width: 100%;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+.cefr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+  width: 100%;
+}
+.cefr-panel form .cefr-actions { margin-block-start: 18px; }
+.cefr-panel .button { min-block-size: 48px; }
+.cefr-total { font-size: 1.8rem; }
+.cefr-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; width: 100%; margin: 0; }
+.cefr-breakdown > div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.cefr-breakdown dt { color: var(--muted); }
+.cefr-breakdown dd { margin: 4px 0 0; font-weight: 750; }

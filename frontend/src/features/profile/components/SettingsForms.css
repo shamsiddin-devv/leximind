@@ -91,6 +91,7 @@
 .settings-verification-list li[data-complete="true"] svg { color: var(--settings-positive); }
 
 .settings-password-page { gap: 38px; }
+.settings-sheet .welcome-password-settings .welcome-input-password > input { padding-inline: 43px 52px; }
 
 .settings-devices .settings-section-heading { margin-block-end: 19px; }
 .settings-devices h2 { font-size: 1.0625rem; line-height: 1.4; letter-spacing: -.02em; font-weight: 700; }

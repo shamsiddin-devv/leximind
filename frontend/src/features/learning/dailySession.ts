@@ -13,12 +13,12 @@ const dailyActions: Record<Plan['nextAction'], [string, string, string]> = {
 export function describeDailySession(profile?: Profile, plan?: Plan, language: InterfaceLanguage = 'uz'): [string, string, string] {
   if (language !== 'uz') {
     const copy = dailyCopy[language];
-    if (profile?.reviewMode === 'random' && !plan?.activeSessionId) return copy.random(profile.studyLevel ?? profile.level);
+    if (profile?.reviewMode === 'random' && !plan?.activeSessionId) return copy.random(profile.level);
     return plan ? copy.actions[plan.nextAction] : copy.pending;
   }
   if (profile?.reviewMode === 'random' && !plan?.activeSessionId) {
     return ['Tasodifiy so‘zlar bilan mashq qiling.',
-      `${profile.studyLevel ?? profile.level} darajasidagi so‘zlarning tarjimasini toping.`, 'Tasodifiy mashqni boshlash'];
+      `${profile.level} darajasidagi so‘zlarning tarjimasini toping.`, 'Tasodifiy mashqni boshlash'];
   }
   return plan ? dailyActions[plan.nextAction] : ['Har kuni bir qadam.', 'Shaxsiy mashq rejangiz yuklanmoqda.', 'Mashqni boshlash'];
 }

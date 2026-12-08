@@ -475,13 +475,13 @@ test('complete API and database lifecycle', async (t) => {
     assert.equal(defaults.autoplayPronunciation, false);
     for (const invalid of [
       { dailyStudyMinutes: 4 }, { dailyStudyMinutes: 181 }, { reviewMode: 'ordered' },
-      { studyLevel: 'Z9' }, { studyReminderTime: '24:00' }, { studyReminderEnabled: 'true' },
+      { studyLevel: 'C2' }, { studyReminderTime: '24:00' }, { studyReminderEnabled: 'true' },
     ]) {
       await api.patch('/api/profile').set(auth()).send(invalid).expect(400);
     }
     const preferences = {
       timezone: 'Asia/Tashkent', dailyNewWords: 3, dailyStudyMinutes: 25,
-      studyLevel: 'B1', reviewMode: 'random', studyReminderEnabled: true,
+      reviewMode: 'random', studyReminderEnabled: true,
       studyReminderTime: '18:30', autoplayPronunciation: true,
     };
     const r = await api
@@ -495,7 +495,7 @@ test('complete API and database lifecycle', async (t) => {
       assert.equal(saved[key], value);
     }
     assert.equal(saved.level, defaults.level);
-    const reset = await api.patch('/api/profile').set(auth()).send({ studyLevel: null, studyReminderEnabled: false }).expect(200);
+    const reset = await api.patch('/api/profile').set(auth()).send({ studyReminderEnabled: false }).expect(200);
     assert.equal(reset.body.studyLevel, null);
     assert.equal(reset.body.studyReminderTime, '18:30');
   });
@@ -691,7 +691,7 @@ test('complete API and database lifecycle', async (t) => {
     assert.equal(preferences.dailyStudyMinutes, 20);
     assert.equal(preferences.dailyNewWords, 12);
     assert.equal(preferences.studyLevel, 'B2');
-    assert.equal(preferences.level, 'A1');
+    assert.equal(preferences.level, 'B2');
     await api
       .get('/api/cards/' + cardId)
       .set(other())
@@ -1033,39 +1033,54 @@ test('complete API and database lifecycle', async (t) => {
     },
   );
   await t.test(
-    'assessment hides answers and scores on server exactly once',
+    'CEFR assessments grade each section and promote exactly one level',
     async () => {
-      const c = (await api.post('/api/assessments').set(auth()).expect(201))
-        .body;
-      assert.equal(c.payload.questions.length, 18);
+      const start = async () => (await api.post('/api/assessments/promotion').set(auth()).expect(201)).body;
+      const diagnostic = (await api.post('/api/assessments').set(auth()).expect(201)).body;
+      const c = await start();
+      assert.deepEqual(c.payload.promotion, { from: 'A1', target: 'A2' });
+      assert.equal(c.payload.questions.length, 12);
       assert.equal(c.answers, undefined);
+      assert.ok(c.payload.questions.every((question) => !Object.hasOwn(question, 'answer')));
       await api
         .post('/api/assessments/' + c.id + '/submit')
         .set(other())
-        .send({ answers: Array(18).fill('') })
+        .send({ answers: Array(12).fill('') })
         .expect(404);
-      const { rows } = await pool.query(
-        'SELECT answers FROM challenges WHERE id=$1',
-        [c.id],
-      );
-      const endpoint = '/api/assessments/' + c.id + '/submit';
+      const answersFor = async (id) => (await pool.query(
+        'SELECT answers FROM challenges WHERE id=$1', [id],
+      )).rows[0].answers;
+      const submit = (id, answers) => api.post('/api/assessments/' + id + '/submit').set(auth()).send({ answers });
+
+      const lowSection = await answersFor(c.id);
+      lowSection[0] = lowSection[1] = '';
+      const failed = (await submit(c.id, lowSection).expect(200)).body;
+      assert.equal(failed.correctCount, 10);
+      assert.equal(failed.promotion.passed, false);
+      assert.equal(failed.resultingLevel, 'A1');
+      assert.equal((await api.get('/api/profile').set(auth()).expect(200)).body.level, 'A1');
+
+      const pass = await start();
+      const stale = await start();
+      const complete = await answersFor(pass.id);
       const results = await Promise.all([
-        api.post(endpoint).set(auth()).send({ answers: rows[0].answers }),
-        api.post(endpoint).set(auth()).send({ answers: rows[0].answers }),
+        submit(pass.id, complete).expect(200),
+        submit(pass.id, complete).expect(200),
       ]);
-      assert.deepEqual(results.map((x) => x.status).sort(), [200, 409]);
-      assert.equal(
-        results.find((x) => x.status === 200).body.resultingLevel,
-        'C2',
-      );
+      assert.deepEqual(results[0].body, results[1].body);
+      assert.equal(results[0].body.resultingLevel, 'A2');
+      assert.equal(results[0].body.promotion.passed, true);
+      await submit(stale.id, await answersFor(stale.id)).expect(409);
+      await submit(diagnostic.id, await answersFor(diagnostic.id)).expect(200);
       assert.equal(
         (await api.get('/api/profile').set(auth()).expect(200)).body.level,
-        'C2',
+        'A2',
       );
-      const levelAward = (await api.get('/api/achievements').set(auth()).expect(200)).body
-        .find(({ id }) => id === 'level-b2');
-      assert.equal(levelAward.progress, 6);
-      assert.match(levelAward.earnedOn, /^\d{4}-\d{2}-\d{2}$/);
+      const progression = (await api.get('/api/learning-path').set(auth()).expect(200)).body;
+      assert.equal(progression.startLevel, 'A2');
+      const history = (await api.get('/api/assessment-results').set(auth()).expect(200)).body;
+      assert.equal(history.total, 1);
+      assert.equal(history.data[0].resultingLevel, 'A2');
     },
   );
   await t.test(
@@ -1628,7 +1643,7 @@ test('complete API and database lifecycle', async (t) => {
       );
       assert.equal(
         (await api.get('/api/assessments').set(auth()).expect(200)).body.total,
-        1,
+        3,
       );
     },
   );
@@ -2564,11 +2579,10 @@ test('complete API and database lifecycle', async (t) => {
   });
   await t.test('unlocks A1–C2 vocabulary by course progress and tracks learner-owned cards', async () => {
     const email = 'course-learner@example.test';
-    const registration = await registerAccount({ fullName: 'Course Learner', email, password });
+    const registration = await registerAccount({ fullName: 'Course Learner', email, password, studyLevel: 'B2' });
     const login = await api.post('/api/auth/login').send({ email, password }).expect(200);
     const learner = { Authorization: 'Bearer ' + login.body.accessToken };
     const requestComplete = (lessonIds, attemptId) => api.post('/api/learning-path/complete').set(learner).send({ lessonIds, attemptId });
-    await api.patch('/api/profile').set(learner).send({ studyLevel: 'B2' }).expect(200);
     const initial = (await api.get('/api/learning-path').set(learner).expect(200)).body;
     assert.deepEqual(initial, { startLevel: 'B2', activeLevel: 'B2', unlockedLevel: 'B2', nextLessonId: 'reported-speech', completed: [] });
     await requestComplete(['passive-voice']).expect(409);
@@ -2642,7 +2656,7 @@ test('complete API and database lifecycle', async (t) => {
       const missing = operations.filter(
         (operation) => !successfulRoutes.has(operation),
       );
-      assert.equal(operations.length, 105);
+      assert.equal(operations.length, 106);
       assert.deepEqual(missing, []);
     },
   );

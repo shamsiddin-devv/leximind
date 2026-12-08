@@ -35,6 +35,7 @@ import { navigationPages, settingsNavigation } from './navigation';
 import { navigate, routes, settingsParent, workspaceParent } from './router';
 
 const LearningPathPage = lazy(() => import('../features/learning-path/LearningPathPage').then((module) => ({ default: module.LearningPathPage })));
+const CefrAssessment = lazy(() => import('../features/practice/pages/CefrAssessment').then((module) => ({ default: module.CefrAssessment })));
 
 export default function Workspace({ path, token, user, accountAccess, onUserChange, onSessionLost, onLogout }: {
   path: string; token: string; user: User; onUserChange: (user: User) => void; onSessionLost: () => void; onLogout: () => void;
@@ -60,7 +61,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
   const reminder = useStudyReminder(user.id, snapshot?.profile, snapshot?.scores[0]?.playedAt);
   const page = navigationPages.get(workspaceParent(path));
   const parent = workspaceParent(path);
-  const course = useCourseProgress(token, user.id, snapshot?.profile.studyLevel ?? snapshot?.profile.level,
+  const course = useCourseProgress(token, user.id, snapshot?.profile.level,
     parent === routes.learningPath || parent === routes.vocabulary || path === routes.games, reload);
   const settingsSection = settingsNavigation.items.find((item) => item.href === settingsParent(path));
 
@@ -79,13 +80,14 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
     else setError(explain(failure, messages));
   }
   async function startActivity(kind: Activity, cefrLevel?: Level, topic?: string) {
+    if (kind === 'assessment') { navigate(routes.cefrAssessment); return; }
     if (startRequest.current) return;
     const request = new AbortController();
     startRequest.current = request;
     setBusy(true); setError('');
     try {
-      const value = await api<Round>(kind === 'assessment' ? '/assessments' : '/games', {
-        token, method: 'POST', signal: request.signal, ...(kind === 'assessment' ? {} : { body: { gameType: kind, cefrLevel, topic } }),
+      const value = await api<Round>('/games', {
+        token, method: 'POST', signal: request.signal, body: { gameType: kind, cefrLevel, topic },
       });
       if (!request.signal.aborted) { setRound({ source: path, value }); window.scrollTo(0, 0); }
     } catch (failure) {
@@ -99,7 +101,7 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
   async function daily() {
     if (!snapshot || startRequest.current) return;
     if (snapshot.profile.reviewMode === 'random' && !snapshot.plan.activeSessionId) {
-      await startActivity('meaning_match', snapshot.profile.studyLevel ?? snapshot.profile.level);
+      await startActivity('meaning_match', snapshot.profile.level);
       return;
     }
     if (snapshot.plan.nextAction === 'ADD_OR_RESUME_CARDS') { navigate(routes.vocabulary); return; }
@@ -156,6 +158,9 @@ export default function Workspace({ path, token, user, accountAccess, onUserChan
       : currentReview ? <Review key={currentReview.id} initial={currentReview} token={token} onDone={reload} onClose={() => { endPractice(); reload(); }}
         autoplayPronunciation={autoplayPronunciation}
         doneActionLabel={path === routes.studyPlan ? 'Rejaga qaytish' : path === routes.learningSessions ? 'Seanslar tarixiga' : undefined} />
+      : path === routes.cefrAssessment ? <Suspense fallback={null}>
+        <CefrAssessment key={user.id} token={token} level={snapshot?.profile.level} onDone={reload} onSessionLost={onSessionLost} />
+      </Suspense>
       : path === routes.vocabulary ? <Catalog token={token} progress={course.progress} onChange={reload} />
       : parent === routes.vocabulary ? <VocabularyWordPage key={path} path={path} token={token} onChange={reload} />
       : path === routes.referrals ? <ReferralsPage token={token} />

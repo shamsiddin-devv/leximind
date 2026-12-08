@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
 import { DatabasePool } from '../db/drizzle/drizzle.provider';
+import { NotFoundError } from '../../domain/errors/NotFoundError';
+import type { CefrLevel } from '../../domain/entities/Word';
 import {
   IChallengeRepository,
   VocabularyFilter,
@@ -37,6 +39,16 @@ class PgChallengeTransaction implements ChallengeTransaction {
       ).rows[0] ?? null
     );
   }
+  async lockStudyLevel(userId: string) {
+    const {
+      rows: [profile],
+    } = await this.c.query<{ level: CefrLevel }>(
+      'SELECT GREATEST(level,study_level) AS level FROM learner_profiles WHERE user_id=$1 FOR UPDATE',
+      [userId],
+    );
+    if (!profile) throw new NotFoundError('Learner profile not found.');
+    return profile.level;
+  }
   async finish(d: ChallengeData, r: ChallengeResult) {
     await this.c.query(
       'UPDATE challenges SET completed_at=$2,result=$3,attempts=$4 WHERE id=$1',
@@ -47,7 +59,7 @@ class PgChallengeTransaction implements ChallengeTransaction {
         JSON.stringify(d.attempts ?? []),
       ],
     );
-    if (d.kind === 'assessment') {
+    if (r.promotion?.passed) {
       await this.c.query(
         'INSERT INTO assessment_result(user_id,resulting_level,correct_count,total_question,taken_at) VALUES($1,$2,$3,$4,$5)',
         [
@@ -59,10 +71,10 @@ class PgChallengeTransaction implements ChallengeTransaction {
         ],
       );
       await this.c.query(
-        'UPDATE learner_profiles SET level=$2,updated_at=now() WHERE user_id=$1',
+        'UPDATE learner_profiles SET level=$2,study_level=NULL,updated_at=now() WHERE user_id=$1',
         [d.userId, r.resultingLevel],
       );
-    } else {
+    } else if (d.kind !== 'assessment') {
       await this.c.query(
         'INSERT INTO game_scores(user_id,game_type,score,"playedAt") VALUES($1,$2,$3,$4)',
         [d.userId, d.kind, r.score, d.completedAt],

@@ -4,11 +4,11 @@ const root = routes.learningPath;
 const lab = root + '/word';
 
 export const lessonStages = [
-  { id: 'intro', label: 'Kirish', nextAction: 'Kirishga o‘tish' },
-  { id: 'vocabulary', label: 'Lug‘at', nextAction: 'Lug‘atdan boshlash' },
-  { id: 'grammar', label: 'Grammatika', nextAction: 'Grammatikaga o‘tish' },
-  { id: 'word-analysis', label: 'So‘z tahlili', nextAction: 'So‘z tahliliga o‘tish' },
-  { id: 'practice', label: 'Mashqlar', nextAction: 'Mashqlarni boshlash' },
+  { id: 'intro' },
+  { id: 'vocabulary' },
+  { id: 'grammar' },
+  { id: 'word-analysis' },
+  { id: 'practice' },
 ] as const;
 
 export type LessonStage = (typeof lessonStages)[number]['id'];

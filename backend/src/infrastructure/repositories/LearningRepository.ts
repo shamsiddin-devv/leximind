@@ -34,7 +34,7 @@ import {
 import { leaderboardQuery } from './leaderboardQuery';
 const sessionColumns =
   'id,user_id AS "userId",status,started_at AS "startedAt",ended_at AS "endedAt"';
-const profileColumns = `user_id AS "userId",level,study_level AS "studyLevel",timezone,streak_day AS "streakDay",
+const profileColumns = `user_id AS "userId",GREATEST(level,study_level) AS level,study_level AS "studyLevel",timezone,streak_day AS "streakDay",
   daily_new_words AS "dailyNewWords",daily_study_minutes AS "dailyStudyMinutes",review_mode AS "reviewMode",
   study_reminder_enabled AS "studyReminderEnabled",study_reminder_time AS "studyReminderTime",
   feedback_audio_enabled AS "feedbackAudioEnabled",autoplay_pronunciation AS "autoplayPronunciation",
@@ -72,8 +72,8 @@ class PgLearningTransaction implements LearningTransaction {
   async updateProfile(p: Profile) {
     await this.c.query(
       `UPDATE learner_profiles SET timezone=$2,daily_new_words=$3,streak_day=$4,last_session_at=$5,
-       feedback_audio_enabled=$6,daily_study_minutes=$7,study_level=$8,review_mode=$9,study_reminder_enabled=$10,
-       study_reminder_time=$11,autoplay_pronunciation=$12,updated_at=now() WHERE user_id=$1`,
+       feedback_audio_enabled=$6,daily_study_minutes=$7,review_mode=$8,study_reminder_enabled=$9,
+       study_reminder_time=$10,autoplay_pronunciation=$11,updated_at=now() WHERE user_id=$1`,
       [
         p.userId,
         p.timezone,
@@ -82,7 +82,6 @@ class PgLearningTransaction implements LearningTransaction {
         p.lastSessionAt,
         p.feedbackAudioEnabled,
         p.dailyStudyMinutes,
-        p.studyLevel,
         p.reviewMode,
         p.studyReminderEnabled,
         p.studyReminderTime,

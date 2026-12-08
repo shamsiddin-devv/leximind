@@ -1,3 +1,5 @@
+import { useInterfaceLanguage } from '../../../app/language';
+import { authCopy } from '../authCopy';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Check, Mail } from 'lucide-react';
 import { Link, navigate, routes } from '../../../app/router';
@@ -17,16 +19,12 @@ type RegistrationDetails = RegistrationPreferences & {
   referralCode?: string;
 };
 
-const emailRequestErrors = {
-  409: 'Bu email bilan akkaunt mavjud. Kirish sahifasidan foydalaning.',
-  429: 'Hozir yangi kod yuborib bo‘lmadi. Biroz kutib, qayta urinib ko‘ring.',
-  503: 'Email xizmati vaqtincha mavjud emas. Keyinroq qayta urinib ko‘ring.',
-};
-
 export function RegisterPage({ referralCode, onLogin }: {
   referralCode?: string;
   onLogin: (session: SessionToken) => void;
 }) {
+  const copy = authCopy[useInterfaceLanguage()];
+  const emailRequestErrors = { 409: copy.emailExists, 429: copy.rateLimit, 503: copy.emailUnavailable };
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [verification, setVerification] = useState<{ details: RegistrationDetails; registrationToken: string }>();
@@ -71,7 +69,7 @@ export function RegisterPage({ referralCode, onLogin }: {
       if (signal.aborted) return;
       setVerification({ details, registrationToken });
       cooldown.markSent();
-      if (resend) setNotice('Yangi kod yuborish uchun qabul qilindi.');
+      if (resend) setNotice(copy.codeRequested);
       else window.scrollTo(0, 0);
     }, (failure) => explain(failure, emailRequestErrors));
   }
@@ -80,11 +78,11 @@ export function RegisterPage({ referralCode, onLogin }: {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get('password') ?? '');
     if (!fullName.trim()) {
-      setError('Ism va familiyangizni kiriting.');
+      setError(copy.nameRequired);
       return;
     }
     if (Array.from(password).length < minimumPasswordLength || new TextEncoder().encode(password).length > 72) {
-      setError('Parol kamida 8 ta belgidan iborat va 72 baytdan oshmasligi kerak.');
+      setError(copy.passwordBounds);
       return;
     }
     void requestCode({ ...preferences, fullName: fullName.trim(), email: email.trim().toLowerCase(), password, referralCode: referral });
@@ -115,7 +113,7 @@ export function RegisterPage({ referralCode, onLogin }: {
       }
       return explain(failure, {
         ...emailRequestErrors,
-        400: 'Kod noto‘g‘ri, muddati tugagan yoki urinishlar chegarasiga yetilgan. Kodni tekshiring yoki yangisini so‘rang.',
+        400: copy.badCode,
       });
     });
   }
@@ -128,28 +126,28 @@ export function RegisterPage({ referralCode, onLogin }: {
   }
 
   const verificationForm = created ? <div className="welcome-register-form">
-    <Notice>Email tasdiqlandi va hisob yaratildi. Parolingiz bilan kirishda davom eting.</Notice>
-    <Link className="welcome-button welcome-primary" href={routes.login}>Kirish sahifasiga <ArrowRight size={16} aria-hidden="true" /></Link>
+    <Notice>{copy.accountCreated}</Notice>
+    <Link className="welcome-button welcome-primary" href={routes.login}>{copy.loginPage} <ArrowRight size={16} aria-hidden="true" /></Link>
   </div> : verification && <form className="welcome-register-form" aria-labelledby="welcome-register-title" onSubmit={confirmCode}>
     <div className="welcome-register-fields">
       <div className="welcome-code-address">
         <Mail size={16} aria-hidden="true" />
         <strong>{verification.details.email}</strong>
-        <button type="button" disabled={busy} onClick={editEmail}>Emailni o‘zgartirish</button>
+        <button type="button" disabled={busy} onClick={editEmail}>{copy.updateEmail}</button>
       </div>
       <EmailCodeField key={verification.registrationToken} id="registration-code" disabled={busy} />
-      <small>Xat kelmasa, Spam papkasini ham tekshiring.</small>
+      <small>{copy.checkSpam}</small>
     </div>
     {error && <Notice error>{error}</Notice>}
     {notice && <Notice>{notice}</Notice>}
     <div className="welcome-register-actions">
       <div className="welcome-code-address">
         <button type="button" disabled={busy || cooldown.coolingDown}
-          onClick={() => void requestCode(verification.details, true)}>Kodni qayta yuborish</button>
-        {cooldown.coolingDown && <small>Qayta yuborish 1 daqiqadan keyin ochiladi.</small>}
+          onClick={() => void requestCode(verification.details, true)}>{copy.resend}</button>
+        {cooldown.coolingDown && <small>{copy.resendWait}</small>}
       </div>
       <button className="welcome-button welcome-primary" type="submit" disabled={busy}>
-        {busy ? 'Tekshirilmoqda…' : 'Tasdiqlash va kirish'} <Check size={16} aria-hidden="true" />
+        {busy ? copy.checking : copy.verifyAndSignIn} <Check size={16} aria-hidden="true" />
       </button>
     </div>
   </form>;
@@ -159,22 +157,22 @@ export function RegisterPage({ referralCode, onLogin }: {
       <form className="welcome-register-form" aria-labelledby="welcome-register-title" onSubmit={(event) => submitDetails(event, preferences)}>
         <div className="welcome-register-fields">
           <div className="welcome-field">
-            <label htmlFor="full-name">To‘liq ism va familiya</label>
-            <input id="full-name" name="fullName" placeholder="Aziza Karimova" autoComplete="name" required maxLength={255} enterKeyHint="next"
+            <label htmlFor="full-name">{copy.fullName}</label>
+            <input id="full-name" name="fullName" placeholder={copy.nameExample} autoComplete="name" required maxLength={255} enterKeyHint="next"
               disabled={busy} value={fullName} onChange={(event) => setFullName(event.target.value)} />
           </div>
           <div className="welcome-field">
-            <label htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" placeholder="siz@example.com" spellCheck={false} autoComplete="email" required maxLength={255}
+            <label htmlFor="email">{copy.email}</label>
+            <input id="email" name="email" type="email" placeholder={copy.emailExample} spellCheck={false} autoComplete="email" required maxLength={255}
               enterKeyHint="next" disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} />
           </div>
-          <WelcomePasswordField id="password" name="password" label="Parol" placeholder="Kamida 8 belgi" newPassword hint disabled={busy} />
+          <WelcomePasswordField id="password" name="password" label={copy.password} placeholder={copy.passwordMin(minimumPasswordLength)} newPassword hint disabled={busy} />
         </div>
         {error && <Notice error>{error}</Notice>}
         <div className="welcome-register-actions">
-          <small>Hisobingiz bormi? <Link href={routes.login}>Kirish</Link></small>
+          <small>{copy.alreadyAccount} <Link href={routes.login}>{copy.login.action}</Link></small>
           <button className="welcome-button welcome-primary" type="submit" disabled={busy}>
-            {busy ? 'Yuborilmoqda…' : 'Emailga kod yuborish'} <ArrowRight size={16} aria-hidden="true" />
+            {busy ? copy.sending : copy.emailCode} <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       </form>} />;

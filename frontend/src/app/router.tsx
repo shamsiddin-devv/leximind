@@ -8,11 +8,13 @@ export const routes = {
   learningCalendar: '/learning-calendar', collections: '/my-collections', referrals: '/referrals', mistakes: '/mistakes-notebook', settings: '/settings',
   settingsAccount: '/settings/account', settingsPassword: '/settings/password', settingsNotifications: '/settings/notifications', settingsAppearance: '/settings/appearance',
   settingsLearning: '/settings/learning-preferences', settingsCustomization: '/settings/ui-customization', settingsPrivacy: '/settings/privacy-security',
+  cefrAssessment: '/settings/learning-preferences/cefr',
   settingsVerifyEmail: '/settings/privacy-security/verify-email',
   settingsProfileBadge: '/settings/privacy-security/profile-badge',
   sharedProfile: '/shared-profile',
 } as const;
 export function settingsParent(path: string) {
+  if (path === routes.cefrAssessment) return routes.settingsLearning;
   return path === routes.settingsVerifyEmail || path === routes.settingsProfileBadge ? routes.settingsPrivacy : path;
 }
 export function workspaceParent(path: string) {

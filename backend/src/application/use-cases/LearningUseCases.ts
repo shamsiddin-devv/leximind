@@ -18,7 +18,6 @@ import { IReviewRating } from '../../domain/services/IReviewRatingService';
 import { NotFoundError } from '../../domain/errors/NotFoundError';
 import { ConflictError } from '../../domain/errors/ConflictError';
 import { BadRequestError } from '../../domain/errors/BadRequestError';
-import { CEFR_LEVELS } from '../../domain/entities/Word';
 export class LearningUseCases {
   constructor(
     private readonly repo: ILearningRepository,
@@ -43,8 +42,6 @@ export class LearningUseCases {
         patch.dailyStudyMinutes > 180)
     )
       throw new BadRequestError('Invalid study duration.');
-    if (patch.studyLevel != null && !CEFR_LEVELS.includes(patch.studyLevel))
-      throw new BadRequestError('Invalid CEFR level.');
     if (
       patch.reviewMode !== undefined &&
       !reviewModes.includes(patch.reviewMode)
@@ -62,10 +59,6 @@ export class LearningUseCases {
         timezone: patch.timezone ?? current.timezone,
         dailyNewWords: patch.dailyNewWords ?? current.dailyNewWords,
         dailyStudyMinutes: patch.dailyStudyMinutes ?? current.dailyStudyMinutes,
-        studyLevel:
-          patch.studyLevel === undefined
-            ? current.studyLevel
-            : patch.studyLevel,
         reviewMode: patch.reviewMode ?? current.reviewMode,
         studyReminderEnabled:
           patch.studyReminderEnabled ?? current.studyReminderEnabled,

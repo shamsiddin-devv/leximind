@@ -9,6 +9,11 @@ import {
   createChallenge,
 } from '../../domain/entities/Challenge';
 import { NotFoundError } from '../../domain/errors/NotFoundError';
+import { ConflictError } from '../../domain/errors/ConflictError';
+import {
+  createPromotion,
+  promotionMinutes,
+} from '../../domain/entities/CefrPromotion';
 import {
   chooseRoundSound,
   chooseSound,
@@ -42,6 +47,19 @@ export class ChallengeUseCases {
     return this.roundView(c);
   }
 
+  async startPromotion(userId: string) {
+    const from = await this.repo.transaction((tx) => tx.lockStudyLevel(userId));
+    const { payload, answers } = createPromotion(from, this.random);
+    const challenge = await this.repo.create(
+      userId,
+      'assessment',
+      payload,
+      answers,
+      new Date(Date.now() + promotionMinutes * 60_000),
+    );
+    return this.roundView(challenge);
+  }
+
   game(userId: string, id: string) {
     return this.repo.transaction(async (tx) => {
       const data = await tx.get(id, userId);
@@ -65,6 +83,7 @@ export class ChallengeUseCases {
         stimulus: c.payload.stimulus,
         gridSize: c.payload.gridSize,
         previewMs: c.payload.previewMs,
+        promotion: c.payload.promotion,
       },
       expiresAt: c.expiresAt,
     };
@@ -74,6 +93,14 @@ export class ChallengeUseCases {
       const data = await tx.get(id, userId);
       if (!data || (data.kind === 'assessment') !== assessment)
         throw new NotFoundError('Challenge not found.');
+      const promotion = data.payload.promotion;
+      if (promotion) {
+        if (data.result) return data.result;
+        if ((await tx.lockStudyLevel(userId)) !== promotion.from)
+          throw new ConflictError(
+            'The study level has changed. Start a new assessment.',
+          );
+      }
       const result = new Challenge(data).submit(answers, new Date());
       await tx.finish(data, result);
       const feedback = result.feedback ?? [];

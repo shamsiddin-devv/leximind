@@ -2,6 +2,7 @@
 .welcome-login main { display: grid; align-items: center; justify-items: center; padding: 40px 24px; }
 .welcome-login-content { width: min(100%, 384px); }
 .welcome-login-mobile-brand { display: none; }
+.welcome-auth-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-block-end: 14px; }
 .welcome-login-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 32px; color: var(--welcome-muted); font-size: 12px; }
 .welcome-login-back:hover, .welcome-login-recover:hover { color: var(--welcome-accent); }
 .welcome-login h1 { font-size: 32px; line-height: 1.1; letter-spacing: -.025em; }
@@ -139,13 +140,14 @@
 @media (max-width: 767px) {
   .welcome-login { grid-template-columns: minmax(0, 1fr); }
   .welcome-login main { min-height: 100svh; padding-block: 28px; }
-  .welcome-login-mobile-brand { display: block; margin-bottom: 24px; }
+  .welcome-login-mobile-brand { display: block; margin-inline-end: auto; }
   .welcome-login-aside { display: none; }
   .welcome-registration .welcome-register-main { padding-top: 44px; }
   .welcome-register-heading h1 { font-size: 30px; }
 }
 @media (max-width: 480px) {
   .welcome-register-track { gap: 8px; }
+  .welcome-register-track .language-trigger { padding-inline: 6px; }
   .welcome-register-heading { margin-bottom: 28px; }
   .welcome-options { gap: 9px; }
   .welcome-options button { gap: 8px; padding-inline: 10px; font-size: 13px; }

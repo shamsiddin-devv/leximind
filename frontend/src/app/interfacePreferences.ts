@@ -56,18 +56,21 @@ function parseSettings(raw: unknown): InterfaceSettings {
   };
 }
 
-function readGuest() {
+function readGuest(): { settings: InterfaceSettings; language?: InterfaceLanguage } {
   try {
     const language = localStorage.getItem(guestKeys.language);
     const themeMode = localStorage.getItem(guestKeys.theme);
     let appearance: unknown;
     try { appearance = JSON.parse(localStorage.getItem(guestKeys.appearance) ?? '{}'); }
     catch { /* Keep other browser settings if an old appearance entry is invalid. */ }
-    return parseSettings({ language, themeMode, appearance });
-  } catch { return defaultInterfaceSettings; }
+    return {
+      settings: parseSettings({ language, themeMode, appearance }),
+      language: language === 'uz' || language === 'en' || language === 'ru' ? language : undefined,
+    };
+  } catch { return { settings: defaultInterfaceSettings, language: undefined }; }
 }
 
-let guest = readGuest();
+let { settings: guest, language: browserLanguage } = readGuest();
 let account: AccountScope | undefined;
 let legacyOwner: string | undefined;
 
@@ -81,7 +84,8 @@ export function subscribeToInterfaceSettings(listener: () => void) {
 }
 
 export function getInterfaceSettings() {
-  return account?.value ?? guest;
+  const settings = account?.value ?? guest;
+  return browserLanguage && settings.language !== browserLanguage ? { ...settings, language: browserLanguage } : settings;
 }
 
 export function useInterfaceSetting<K extends keyof InterfaceSettings>(key: K) {
@@ -106,13 +110,18 @@ export function applyInterfaceChanges(settings: InterfaceSettings, changes?: Int
 }
 
 export function updateInterfaceSettings(changes: InterfaceSettingsPatch) {
+  if (changes.language !== undefined) {
+    browserLanguage = changes.language;
+    guest = { ...guest, language: browserLanguage };
+    try { localStorage.setItem(guestKeys.language, browserLanguage); }
+    catch { /* Keep the choice in memory when storage is unavailable. */ }
+  }
   if (account) {
     account.value = applyInterfaceChanges(account.value, changes);
     account.save(changes);
   } else {
     guest = applyInterfaceChanges(guest, changes);
     try {
-      if (changes.language !== undefined) localStorage.setItem(guestKeys.language, guest.language);
       if (changes.themeMode === 'system') localStorage.removeItem(guestKeys.theme);
       else if (changes.themeMode !== undefined) localStorage.setItem(guestKeys.theme, guest.themeMode);
       if (changes.appearance) localStorage.setItem(guestKeys.appearance, JSON.stringify(guest.appearance));
@@ -170,6 +179,6 @@ export function activateAccountInterface(userId: string, save: AccountScope['sav
 
 window.addEventListener('storage', (event) => {
   if (event.key !== null && !Object.values(guestKeys).some((key) => key === event.key)) return;
-  guest = readGuest();
-  if (!account) notify();
+  ({ settings: guest, language: browserLanguage } = readGuest());
+  notify();
 });

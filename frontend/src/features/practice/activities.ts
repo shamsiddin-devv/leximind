@@ -16,7 +16,7 @@ export const activities = [
   { id: 'word_span', category: 'memory', title: 'So‘zlar xotirasi', detail: 'So‘zlar va ularning tartibini eslab qoling.', icon: Brain, color: 'violet' },
   { id: 'sequence_memory', category: 'memory', title: 'Raqamlar xotirasi', detail: 'Raqamlarni berilgan tartibda takrorlang.', icon: ListOrdered, color: 'blue' },
   { id: 'visual_grid', category: 'memory', title: 'Kataklar xotirasi', detail: 'Yoritilgan kataklarni tartib bilan tanlang.', icon: Grid2X2, color: 'mint' },
-  { id: 'assessment', category: 'assessment', title: 'Daraja testi', detail: 'Lug‘at bo‘yicha CEFR darajangizni baholang.', icon: BookOpen, color: 'amber' },
+  { id: 'assessment', category: 'assessment', title: 'CEFR daraja sinovi', detail: 'Ingliz tilida keyingi darajaga tayyorligingizni tekshiring.', icon: BookOpen, color: 'amber' },
 ] as const satisfies ReadonlyArray<{ id: Activity; category: 'vocabulary' | 'memory' | 'assessment'; title: string; detail: string; icon: typeof Brain; color: string }>;
 
 const samples = [

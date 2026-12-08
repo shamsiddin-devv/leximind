@@ -17,6 +17,7 @@ export interface VocabularyFilter {
 }
 export interface ChallengeTransaction {
   get(id: string, userId: string): Promise<ChallengeData | null>;
+  lockStudyLevel(userId: string): Promise<CefrLevel>;
   finish(data: ChallengeData, result: ChallengeResult): Promise<void>;
   saveAttempts(data: ChallengeData): Promise<void>;
   audioEnabled(userId: string): Promise<boolean>;

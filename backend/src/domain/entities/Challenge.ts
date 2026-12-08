@@ -2,6 +2,7 @@ import type { CefrLevel } from './Word';
 import { BadRequestError } from '../errors/BadRequestError';
 import { ConflictError } from '../errors/ConflictError';
 import { AnswerFeedback, gradeAnswer } from './GameFeedback';
+import { scorePromotion, type PromotionSection } from './CefrPromotion';
 import {
   createPractice,
   practiceKinds,
@@ -35,6 +36,8 @@ export interface Question {
   definition?: string;
   hint?: string;
   audioUrl?: string;
+  section?: PromotionSection;
+  passage?: string;
 }
 export interface ChallengePayload {
   questions?: Question[];
@@ -42,6 +45,7 @@ export interface ChallengePayload {
   gridSize?: number;
   previewMs?: number;
   wordIds?: string[];
+  promotion?: { from: CefrLevel; target: CefrLevel };
 }
 export interface ChallengeData {
   id: string;
@@ -60,6 +64,14 @@ export interface ChallengeResult {
   totalQuestion: number;
   score: number;
   resultingLevel?: CefrLevel;
+  promotion?: NonNullable<ChallengePayload['promotion']> & {
+    passed: boolean;
+    sections: {
+      section: PromotionSection;
+      correctCount: number;
+      total: number;
+    }[];
+  };
   feedback?: AnswerFeedback[];
 }
 const levels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -222,7 +234,17 @@ export class Challenge {
       totalQuestion: feedback.length,
       score: correctCount * 10,
     };
-    if (this.data.kind === 'assessment') {
+    const promotion = this.data.payload.promotion;
+    if (promotion) {
+      const outcome = scorePromotion(
+        this.data.payload.questions ?? [],
+        correct,
+      );
+      result.promotion = { ...promotion, ...outcome };
+      result.resultingLevel = outcome.passed
+        ? promotion.target
+        : promotion.from;
+    } else if (this.data.kind === 'assessment') {
       let level: CefrLevel = 'A1';
       for (const candidate of levels) {
         const hits = correct.filter(

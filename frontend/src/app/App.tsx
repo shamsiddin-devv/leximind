@@ -5,6 +5,7 @@ import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { useSession } from '../features/auth/hooks/useSession';
 import { LandingPage } from '../features/landing/pages/LandingPage';
 import { landingCopy } from '../features/landing/copy';
+import { authCopy } from '../features/auth/authCopy';
 import { useInterfaceLanguage } from './language';
 import { useAccountInterfacePreferences } from './useAccountInterfacePreferences';
 import { LoadingScreen } from '../shared/components/LoadingScreen';
@@ -29,8 +30,8 @@ export function App() {
   const session = useSession();
   useAccountInterfacePreferences(session.user?.id, session.token);
   const language = useInterfaceLanguage();
-  const pageLanguage = path === routes.home || path === routes.dashboard ? language : 'uz';
-  const publicCopy = landingCopy[pageLanguage];
+  const publicCopy = landingCopy[language];
+  const auth = authCopy[language];
   const { clear, token } = session;
   const clearCurrent = useCallback(() => { if (token) clear(token); }, [clear, token]);
   const protectedPage = protectedPaths.has(workspaceParent(path));
@@ -40,15 +41,15 @@ export function App() {
 
   useEffect(() => {
     const pageTitle = ({
-      [routes.home]: publicCopy.pageTitle, [routes.login]: 'Log In', [routes.register]: 'Sign Up',
-      [routes.recover]: 'Reset Password', [routes.profile]: 'Profile', [routes.demo]: 'Practice Demo',
-      [routes.account]: accountLink?.action === 'verify_email' ? 'Verify Email' : accountLink ? 'Reset Password' : 'Account Link',
-      [routes.settingsVerifyEmail]: 'Verify Email', [routes.settingsProfileBadge]: 'Profile Badge',
+      [routes.home]: publicCopy.pageTitle, [routes.login]: auth.login.action, [routes.register]: auth.create,
+      [routes.recover]: auth.recover.title, [routes.profile]: routeLabel(language, routes.profile, 'Profile'), [routes.demo]: 'Practice Demo',
+      [routes.account]: accountLink?.action === 'verify_email' ? auth.verify.title : accountLink ? auth.reset.title : auth.missingLink,
+      [routes.settingsVerifyEmail]: auth.verify.title, [routes.settingsProfileBadge]: 'Profile Badge',
     } as Record<string, string>)[path];
     document.title = (pageTitle ?? routeLabel(language, workspaceParent(path), navigationPages.get(workspaceParent(path))?.label ?? (sharedProfileId ? 'Shared Profile' : 'Page Not Found'))) + ' — LexiMind';
-    document.documentElement.lang = pageLanguage;
+    document.documentElement.lang = language;
     document.querySelector('meta[name=description]')?.setAttribute('content', publicCopy.description);
-  }, [path, accountLink?.action, sharedProfileId, language, pageLanguage, publicCopy]);
+  }, [path, accountLink?.action, sharedProfileId, language, publicCopy, auth]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -67,8 +68,8 @@ export function App() {
   else if (restoringSession && (protectedPage || signInPage || path === routes.home)) content = <main id="main" className="loading-screen" tabIndex={-1}>
     <div className="container">
       <Notice error>{session.error}</Notice><div className="notice-stack session-actions">
-        <button className="button primary" onClick={session.retry}>Qayta urinish</button>
-        <button className="button secondary" onClick={() => { session.clear(); navigate(routes.login, true); }}>Kirish sahifasiga</button>
+        <button className="button primary" onClick={session.retry}>{auth.retry}</button>
+        <button className="button secondary" onClick={() => { session.clear(); navigate(routes.login, true); }}>{auth.loginPage}</button>
       </div>
     </div>
   </main>;
@@ -94,7 +95,7 @@ export function App() {
   } else {
     content = <PublicLayout signedIn={Boolean(session.user)}>
       {path === routes.demo ? <DemoPage />
-        : <div className="container inner-screen page-intro"><h1 lang="en">Page Not Found</h1><p><Link className="text-link" href={routes.home}>Bosh sahifa <ArrowRight size={16} /></Link></p></div>}
+        : <div className="container inner-screen page-intro"><h1 lang="en">Page Not Found</h1><p><Link className="text-link" href={routes.home}>{auth.home} <ArrowRight size={16} /></Link></p></div>}
     </PublicLayout>;
   }
   return <><a href="#main" className="skip-link" onClick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>{publicCopy.skip}</a><Suspense fallback={<LoadingScreen />}>{content}</Suspense></>;

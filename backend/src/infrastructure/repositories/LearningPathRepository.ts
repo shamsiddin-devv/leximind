@@ -54,7 +54,7 @@ export class LearningPathRepository implements ILearningPathRepository {
     const {
       rows: [profile],
     } = await client.query<{ level: CefrLevel }>(
-      'SELECT coalesce(study_level, level) AS level FROM learner_profiles WHERE user_id=$1' +
+      'SELECT GREATEST(level,study_level) AS level FROM learner_profiles WHERE user_id=$1' +
         (lock ? ' FOR UPDATE' : ''),
       [userId],
     );

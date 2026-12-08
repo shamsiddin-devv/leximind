@@ -48,7 +48,6 @@ export type Leaderboard = { entries: RankingEntry[]; own: RankingEntry | null; p
 export type AccountSession = { id: string; userAgent: string | null; createdAt: string; expiresAt: string; current: boolean };
 export type ReviewMode = 'spaced' | 'random';
 export type LearningPreferences = {
-  studyLevel: Level | null;
   dailyNewWords: number;
   dailyStudyMinutes: number;
   reviewMode: ReviewMode;

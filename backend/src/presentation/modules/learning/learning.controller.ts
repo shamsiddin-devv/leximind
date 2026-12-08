@@ -201,6 +201,11 @@ export class LearningController {
   assessment(@CurrentUser() u: Identity) {
     return this.challenges.start(u.id, 'assessment');
   }
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('assessments/promotion')
+  promotion(@CurrentUser() u: Identity) {
+    return this.challenges.startPromotion(u.id);
+  }
   @Get('assessments') assessments(
     @CurrentUser() u: Identity,
     @Query() q: PaginationDto,

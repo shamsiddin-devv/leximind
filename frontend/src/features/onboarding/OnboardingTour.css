@@ -141,6 +141,12 @@
 @media (max-width: 760px) {
   .onboarding-tour-panel { inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; }
   .onboarding-tour-panel[data-above] { inset: max(14px, env(safe-area-inset-top)) 0 auto 0; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-art { min-block-size: 58px; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-symbol { inline-size: 38px; block-size: 38px; border-radius: 11px; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-symbol svg { inline-size: 21px; block-size: 21px; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-body { padding: 12px 16px 14px; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-copy h2 { font-size: 1.18rem; }
+  .onboarding-tour-panel[data-nav-step] .onboarding-tour-actions { margin-block-start: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion='true'], [data-animations='false']) .onboarding-tour[open] .onboarding-tour-panel {

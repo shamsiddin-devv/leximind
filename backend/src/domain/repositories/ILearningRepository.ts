@@ -142,7 +142,6 @@ export interface Profile {
 }
 export type ProfilePreferences = Pick<
   Profile,
-  | 'studyLevel'
   | 'timezone'
   | 'dailyNewWords'
   | 'dailyStudyMinutes'

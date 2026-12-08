@@ -1,3 +1,5 @@
+import { useInterfaceLanguage } from '../../../app/language';
+import { routeLabel } from '../../../app/shellCopy';
 import type { NavigationItem } from '../../../app/navigation';
 import { routes } from '../../../app/router';
 import { Notice } from '../../../shared/components/UI';
@@ -31,6 +33,7 @@ export function SettingsPage({ path, section, user, profile, statistics, streak,
   onPasswordChanged: () => void;
   onDeleted: () => void;
 }) {
+  const language = useInterfaceLanguage();
   if (path === routes.settingsVerifyEmail || path === routes.settingsProfileBadge) {
     const Verification = path === routes.settingsVerifyEmail ? EmailVerification : ProfileBadgeVerification;
     return <div className="container screen settings-page settings-sheet privacy-page">
@@ -70,7 +73,7 @@ export function SettingsPage({ path, section, user, profile, statistics, streak,
     || section.href === routes.settingsAppearance || section.href === routes.settingsCustomization;
 
   return <div className={'container screen settings-page settings-sheet' + (unifiedSurface ? ' settings-sheet--unified' : '') + (path === routes.settingsPrivacy ? ' privacy-page' : '')}>
-    <h1 lang="en">{section.label}</h1>
+    <h1 lang={language === 'ru' ? 'ru' : 'en'}>{routeLabel(language, section.href, section.label)}</h1>
     {panel}
   </div>;
 

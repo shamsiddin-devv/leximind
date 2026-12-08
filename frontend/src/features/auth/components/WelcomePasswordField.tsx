@@ -1,3 +1,5 @@
+import { useInterfaceLanguage } from '../../../app/language';
+import { authCopy } from '../authCopy';
 import { useState } from 'react';
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 
@@ -14,6 +16,7 @@ export function WelcomePasswordField({ id, name, label, placeholder, newPassword
   disabled?: boolean;
   revealAfterInput?: boolean;
 }) {
+  const copy = authCopy[useInterfaceLanguage()];
   const [visible, setVisible] = useState(false);
   const hintId = id + '-hint';
 
@@ -26,10 +29,10 @@ export function WelcomePasswordField({ id, name, label, placeholder, newPassword
         required disabled={disabled} maxLength={72} aria-describedby={hint ? hintId : undefined}
         onChange={event => { if (!event.currentTarget.value) setVisible(false); }} />
       <button type="button" className="welcome-password-toggle" disabled={disabled} aria-controls={id}
-        aria-label={label + (visible ? 'ni yashirish' : 'ni ko‘rsatish')} onClick={() => setVisible(previous => !previous)}>
+        aria-label={visible ? copy.hidePassword : copy.showPassword} onClick={() => setVisible(previous => !previous)}>
         {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
       </button>
     </div>
-    {hint && <small id={hintId}>Kamida {minimumPasswordLength} belgi.</small>}
+    {hint && <small id={hintId}>{copy.passwordMin(minimumPasswordLength)}.</small>}
   </div>;
 }

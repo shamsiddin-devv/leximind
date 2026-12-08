@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { onboardingCopy, tourSteps } from './onboardingCopy';
 import './OnboardingTour.css';
@@ -8,20 +8,21 @@ const spotlightGap = 5;
 
 function findVisibleAnchor(name: string) {
   return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour-anchor="${name}"]`)).find((element) => {
-    if (element.closest('[inert], dialog:not([open])')) return false;
+    if (element.closest('[inert], dialog:not([open]):not([data-tour-visible])')) return false;
     const box = element.getBoundingClientRect();
     return box.width > 0 && box.height > 0 && box.top >= 0 && box.left >= 0 &&
       box.bottom <= document.documentElement.clientHeight && box.right <= document.documentElement.clientWidth;
   });
 }
 
-export function OnboardingTour({ userId, language, canStart, request }: {
+export function OnboardingTour({ userId, language, canStart, request, step, setStep }: {
   userId: string;
   language: keyof typeof onboardingCopy;
   canStart: boolean;
   request: number;
+  step: number | null;
+  setStep: (step: number | null) => void;
 }) {
-  const [step, setStep] = useState<number | null>(null);
   const handledRequest = useRef(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -44,7 +45,7 @@ export function OnboardingTour({ userId, language, canStart, request }: {
     } catch { /* Also remember the tour when browser storage is unavailable. */ }
     seenInSession.add(key);
     setStep(0);
-  }, [canStart, request, userId]);
+  }, [canStart, request, userId, setStep]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -55,6 +56,10 @@ export function OnboardingTour({ userId, language, canStart, request }: {
     if (!dialog.open) dialog.showModal();
     headingRef.current?.focus({ preventScroll: true });
     const definition = tourSteps[step];
+    const drawerAnchor = document.querySelector<HTMLElement>(
+      '[data-tour-visible] [data-tour-anchor="' + definition.anchor + '"]',
+    );
+    if (drawerAnchor?.offsetWidth) drawerAnchor.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     let anchor: HTMLElement | undefined;
     let frame = 0;
     const observer = new ResizeObserver(scheduleMeasure);
@@ -107,14 +112,16 @@ export function OnboardingTour({ userId, language, canStart, request }: {
     measure();
     observer.observe(panel);
     window.addEventListener('resize', scheduleMeasure);
+    document.addEventListener('animationend', scheduleMeasure);
     window.addEventListener('scroll', scheduleMeasure, true);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
+      document.removeEventListener('animationend', scheduleMeasure);
       window.removeEventListener('scroll', scheduleMeasure, true);
     };
-  }, [step]);
+  }, [step, language]);
 
   const close = () => dialogRef.current?.close();
   const total = tourSteps.length;
@@ -127,7 +134,7 @@ export function OnboardingTour({ userId, language, canStart, request }: {
     onClose={() => setStep(null)}>
     {step !== null && <>
       <div className="onboarding-tour-spotlight" ref={spotlightRef} hidden aria-hidden="true" />
-      <div className="onboarding-tour-panel" ref={panelRef}>
+      <div className="onboarding-tour-panel" ref={panelRef} data-nav-step={'menuFallback' in tourSteps[current] || undefined}>
         <div className="onboarding-tour-art" style={{ '--tour-stage': current } as CSSProperties}>
           <div key={current} className="onboarding-tour-symbol"><Icon size={32} strokeWidth={1.65} aria-hidden="true" /></div>
           <button type="button" className="onboarding-tour-close" aria-label={copy.close} onClick={close}>

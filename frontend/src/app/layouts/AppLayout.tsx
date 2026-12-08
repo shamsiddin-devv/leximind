@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { BookOpen, ChevronDown, CircleHelp, LayoutGrid, LogOut, Menu, MoonStar, Sparkle, Sun, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, CircleHelp, Compass, LayoutGrid, LogOut, Menu, MoonStar, Sparkle, Sun, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 import { LanguagePicker } from '../../shared/components/LanguagePicker';
 import { useInterfaceLanguage } from '../language';
 import { groupLabel, routeLabel, shellCopy } from '../shellCopy';
@@ -9,7 +9,7 @@ import type { SessionAccount } from '../../features/auth/hooks/useSession';
 import { VocabularySearch } from '../../features/vocabulary/components/VocabularySearch';
 import { NotificationMenu } from '../../features/notifications/NotificationMenu';
 import { OnboardingTour } from '../../features/onboarding/OnboardingTour';
-import { onboardingCopy } from '../../features/onboarding/onboardingCopy';
+import { onboardingCopy, tourSteps } from '../../features/onboarding/onboardingCopy';
 import { accountNavigation, navigation, navigationPages, settingsNavigation, type NavigationGroup, type NavigationItem } from '../navigation';
 import { Link, routes, workspaceParent } from '../router';
 import { getTheme, subscribeToTheme, toggleTheme } from '../theme';
@@ -158,6 +158,7 @@ export function AppLayout({ children, path, token, user, accountAccess, practici
   const { fullName: name, avatarUrl } = user;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tourRequest, setTourRequest] = useState(0);
+  const [tourStep, setTourStep] = useState<number | null>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const mobileMenuTrigger = useRef<HTMLButtonElement>(null);
   const quickTrigger = useRef<HTMLButtonElement>(null);
@@ -165,11 +166,18 @@ export function AppLayout({ children, path, token, user, accountAccess, practici
   const logoutDialog = useRef<HTMLDialogElement>(null);
   const cancelLogoutButton = useRef<HTMLButtonElement>(null);
   const activePath = practicing ? undefined : workspaceParent(path);
+  const localizedMain = activePath === routes.dashboard || activePath === routes.games || activePath === routes.learningPath || activePath === routes.vocabulary || activePath === routes.leaderboard || activePath === routes.settingsLearning;
   const routeGroup = settingsNavigation.items.some((item) => item.href === workspaceParent(path)) ? settingsNavigation
     : navigation.find((group) => group.items.some((item) => item.href === workspaceParent(path)));
   const [groupSelection, setGroupSelection] = useState({ path, group: routeGroup ?? navigation[0] });
   const fallbackGroup = groupSelection.group === settingsNavigation ? navigation[0] : groupSelection.group;
   const selectedGroup = groupSelection.path === path ? groupSelection.group : routeGroup ?? fallbackGroup;
+
+  const tourDefinition = tourStep === null ? undefined : tourSteps[tourStep];
+  const tourMenu = tourDefinition && 'menuFallback' in tourDefinition;
+  const drawerGroup = !tourMenu ? selectedGroup : tourDefinition.anchor === 'progress'
+    ? navigation.find((group) => group.items.some((item) => item.href === routes.reviewCenter)) ?? navigation[0]
+    : navigation[0];
 
   if (groupSelection.path !== path) setGroupSelection({ path, group: selectedGroup });
 
@@ -287,26 +295,29 @@ export function AppLayout({ children, path, token, user, accountAccess, practici
     </aside>
 
     <div className="app-workspace">
-      <main id="main" className={activePath === routes.learningPath || activePath === routes.vocabulary ? 'course-main' : undefined} tabIndex={-1} lang={path === routes.dashboard && !practicing ? language : 'uz'}>{children}</main>
+      <main id="main" className={activePath === routes.learningPath || activePath === routes.vocabulary ? 'course-main' : undefined} tabIndex={-1} lang={localizedMain ? language : 'uz'}>{children}</main>
       <footer className="footer"><div className="container"><span><BookOpen size={16} /> LexiMind</span>
         <span>{copy.footer}</span></div></footer>
     </div>
 
     <dialog id="app-mobile-drawer" ref={drawer} className="app-drawer" aria-label={copy.sidebar}
+      data-tour-visible={tourMenu || undefined} aria-hidden={tourMenu && !drawerOpen || undefined}
       onClose={() => setDrawerOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) drawer.current?.close(); }}>
       <div className="app-drawer-panel">
         <div className="app-drawer-header"><Brand wordmark label={'LexiMind · ' + routeLabel(language, routes.dashboard, 'Dashboard')} href={routes.dashboard} onClick={(event) => goTo(event, routes.dashboard)} />
           <button type="button" className="app-control" aria-label={copy.closeMenu} ref={closeDrawerButton}
             onClick={() => drawer.current?.close()}><X size={21} aria-hidden="true" /></button>
         </div>
-        {!practicing && <button type="button" className="app-nav-link app-mobile-tour-link" aria-haspopup="dialog" onClick={() => {
+        {!practicing && <button type="button" className="app-mobile-tour-link" aria-haspopup="dialog" onClick={() => {
           drawer.current?.close();
           mobileMenuTrigger.current?.focus({ preventScroll: true });
           setTourRequest((request) => request + 1);
-        }}><CircleHelp size={17} aria-hidden="true" />{onboardingCopy[language].label}</button>}
-        <SidebarGroups selected={selectedGroup} expanded={drawerOpen} panelId="app-mobile-links"
+        }}><span className="app-mobile-tour-icon"><Compass size={19} aria-hidden="true" /></span>
+          <span>{onboardingCopy[language].label}</span><ChevronRight size={16} aria-hidden="true" />
+        </button>}
+        <SidebarGroups selected={drawerGroup} expanded={drawerOpen || !!tourMenu} panelId="app-mobile-links"
           onSelect={(group) => setGroupSelection({ path, group })} />
-        <SidebarNavigation id="app-mobile-links" key={selectedGroup.title} group={selectedGroup} activePath={activePath} onSelect={goTo} />
+        <SidebarNavigation id="app-mobile-links" key={drawerGroup.title} group={drawerGroup} activePath={activePath} onSelect={goTo} />
         <AccountNavigation activePath={activePath} onSelect={goToAccount} loggingOut={loggingOut}
           onRequestLogout={requestLogout} />
       </div>
@@ -325,6 +336,6 @@ export function AppLayout({ children, path, token, user, accountAccess, practici
         <button type="button" className="app-dialog-button" data-tone="accent" onClick={confirmLogout}>{copy.signOut}</button>
       </div>
     </dialog>
-    <OnboardingTour userId={user.id} language={language} canStart={tourEligible && !practicing} request={tourRequest} />
+    <OnboardingTour userId={user.id} language={language} canStart={tourEligible && !practicing} request={tourRequest} step={tourStep} setStep={setTourStep} />
   </div>;
 }
